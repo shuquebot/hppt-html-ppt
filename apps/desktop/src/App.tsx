@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { relativeTime } from '@hppt/ui/i18n'
 import { canExport, chooseFiles, DeckOpenError, inspectPaths, isMac, onFileDrop, onOpenRequest, shortcut, takeLaunchPaths, inTauri, openWebsite, website } from './native'
 import { usePrefs } from './prefs'
 import { lastUsed, useShelf, type ShelfItem } from './shelf'
-import { DecksIcon, ExportIcon, GuideIcon, LockIcon, MoreIcon, OpenIcon, PlayIcon, SearchIcon, SettingsIcon, TemplatesIcon, ExternalIcon, TrashIcon } from './icons'
+import { EditIcon, DecksIcon, ExportIcon, GuideIcon, LockIcon, MoreIcon, OpenIcon, PlayIcon, SearchIcon, SettingsIcon, TemplatesIcon, ExternalIcon, TrashIcon } from './icons'
 import { SkillHelp, type SkillMode } from './SkillHelp'
 import { Menu, type MenuEntry } from './Menu'
 import { ExportSheet, UnlockSheet } from './DeckSheets'
@@ -13,6 +13,8 @@ import { Settings, ShowSetup } from './Settings'
 import { Show } from './Show'
 import { SAMPLE_PATH } from './samples'
 import type { MessageKey } from '@hppt/ui/i18n'
+
+const QuickEdit = lazy(() => import('./QuickEdit'))
 
 interface Toast {
   id: number
@@ -33,6 +35,7 @@ export function App() {
   const [showing, setShowing] = useState<string | null>(null)
   const [allowMic, setAllowMic] = useState(false)
   const [menu, setMenu] = useState<{ x: number; y: number; path: string } | null>(null)
+  const [editing, setEditing] = useState<ShelfItem | null>(null)
   const [exporting, setExporting] = useState<{ path: string; protect: boolean } | null>(null)
   const [unlock, setUnlock] = useState<{ path: string; wrong: boolean } | null>(null)
   // Passwords of locked decks, kept in memory for this session only.
@@ -143,7 +146,7 @@ export function App() {
   // Window-level shortcuts. Menus will take these over once the native menu bar exists.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (showing || preparing || skill) return
+      if (showing || preparing || skill || editing) return
       const mod = isMac ? e.metaKey : e.ctrlKey
       if (mod && e.key.toLowerCase() === 'o') {
         e.preventDefault()
@@ -158,7 +161,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [openDialog, showing, preparing, skill])
+  }, [openDialog, showing, preparing, skill, editing])
 
   const visible = useMemo(() => {
     const q = query.trim().toLocaleLowerCase(t.locale)
@@ -202,6 +205,7 @@ export function App() {
   const menuEntries: MenuEntry[] = menuItem
     ? [
         { label: t('shelf.present'), icon: <PlayIcon size={16} />, hint: '↩', run: () => present(menuItem.path) },
+        { label: t('edit.title'), icon: <EditIcon size={16} />, disabled: menuItem.locked, run: () => setEditing(menuItem) },
         { label: t('skill.repair'), icon: <GuideIcon size={16} />, run: () => setSkill('adapt') },
         'separator',
         { label: t('menu.export'), icon: <ExportIcon size={16} />, disabled: !canExport, run: () => setExporting({ path: menuItem.path, protect: false }) },
@@ -316,6 +320,11 @@ export function App() {
 
       {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} onSample={() => present(SAMPLE_PATH)} />}
       {skill && <SkillHelp initial={skill} onClose={() => setSkill(null)} />}
+
+      {editing && <Suspense fallback={null}><QuickEdit item={editing} close={() => setEditing(null)} done={dest => {
+        if (inTauri && !shelf.items.some(i => i.path === dest)) void addPaths([dest])
+        window.dispatchEvent(new Event('focus'))
+      }} /></Suspense>}
 
       {exporting && exportItem && (
         <ExportSheet

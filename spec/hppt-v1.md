@@ -2,6 +2,8 @@ English | [简体中文](hppt-v1.zh-CN.md)
 
 # HPPT Deck Protocol and `.hppt` Package Format — Version 1
 
+> See the [v2 container draft](hppt-v2.md) for separate media in HPPT 0.2.0 and later.
+
 - **Status:** Draft
 - **License:** MIT (see [License](#11-license))
 - **Home:** https://www.hppt.dev

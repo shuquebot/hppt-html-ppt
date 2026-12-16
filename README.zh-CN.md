@@ -36,6 +36,12 @@ Mac 版已签名并通过 Apple 公证，支持 Apple 芯片和 Intel。Windows 
 
 手机遥控是可选功能。请在可信的局域网使用，备注和控制指令通过本地 HTTP 和 WebSocket 传输。关闭面板后手机仍然连接，点击「停止遥控」即可断开。详见[安全与隐私](SECURITY.zh-CN.md)。
 
+## 微调内容与打包
+
+在稿件库右键点击稿件，选择「微调内容」。点预览中的文字即可修改，也能替换图片、视频和音频，在「背景与音乐」里设置单页或整份稿件。支持撤销、重做、保存和另存为。脚本动态绘制的文字、画布和 3D 场景仍需修改源代码。
+
+首次保存 HTML 或 ZIP 会生成一个 `.hppt` 文件，保留原稿。图片和音视频可以单独放在包内，分享时只需发送这一个文件。含独立素材的 [hppt/2 包](spec/hppt-v2.zh-CN.md) 需要 HPPT 0.2.0 或更新版本。加密导出仍使用旧格式，内嵌素材后的网页上限为 16 MiB。
+
 ## 制作 HTML 演示稿
 
 从「Skill 帮助」复制制作要求发给 AI 助手，也可以直接使用 [HPPT Skill](skill/hppt/SKILL.zh-CN.md) 和 [HTML 模板](skill/hppt/assets/template.html)。将图片、音视频和脚本放进文件。播放器会尝试识别已有 HTML 稿件。为了让跳转和回退都能准确还原动画状态，建议通过 [window.hppt 协议](spec/hppt-v1.zh-CN.md) 声明步骤并实现 `goto(index)`。

@@ -1,0 +1,457 @@
+.quick-edit {
+  width: min(1180px, 96vw);
+  height: min(780px, 92vh);
+  max-width: none;
+  max-height: none;
+  background: var(--bg-elevated);
+  color: var(--label-1);
+  border: 1px solid var(--separator);
+  border-radius: 18px;
+  box-shadow: 0 18px 80px #0003;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+}
+.quick-edit[open] {
+  display: flex;
+  flex-direction: column;
+}
+.quick-edit::backdrop {
+  background: #12172270;
+}
+.quick-edit header,
+.quick-edit footer,
+.quick-edit nav,
+.qe-media,
+.qe-caption,
+.qe-format {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.quick-edit header,
+.quick-edit footer {
+  padding: 16px 22px;
+}
+.quick-edit header strong {
+  font-size: 18px;
+}
+.quick-edit header span,
+.quick-edit footer span {
+  flex: 1;
+  color: var(--label-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.quick-edit header span,
+.qe-media span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quick-edit button:disabled {
+  opacity: 0.4;
+}
+.qe-work {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr clamp(310px, 32%, 395px);
+  border-block: 1px solid var(--separator);
+}
+.qe-left {
+  background: var(--fill-1);
+  padding: clamp(12px, 2vw, 30px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.qe-preview {
+  position: relative;
+  width: 100%;
+  max-height: calc(92vh - 255px);
+  background: #111;
+  border-radius: 12px;
+  box-shadow: 0 6px 24px #0002;
+  overflow: hidden;
+}
+.quick-edit nav span {
+  min-width: 90px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.qe-work fieldset {
+  padding: 18px 0 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  border-left: 1px solid var(--separator);
+  margin: 0;
+  overflow: hidden;
+}
+.qe-work .segmented {
+  margin: 0 18px 5px;
+  flex: none;
+  width: auto;
+}
+.qe-list {
+  overflow: auto;
+  flex: 1;
+  padding: 0 18px 20px;
+  font-size: 14px;
+}
+.qe-item {
+  margin-top: 18px;
+}
+.qe-caption {
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--label-2);
+  margin-bottom: 7px;
+  height: 18px;
+}
+.qe-caption button {
+  color: var(--accent);
+}
+.quick-edit textarea {
+  border-radius: 9px;
+  resize: vertical;
+  min-height: 48px;
+  padding: 10px 12px;
+  background: var(--fill-1);
+  color: inherit;
+  width: 100%;
+  font: 400 16px/1.45 var(--font-ui);
+  border: 1px solid var(--separator);
+  user-select: text;
+}
+.quick-edit textarea:focus {
+  outline: 2px solid var(--accent);
+}
+.qe-format {
+  gap: 7px;
+  margin-top: 6px;
+}
+.qe-format button {
+  width: 24px;
+  height: 24px;
+  font: 600 15px Arial;
+  border-radius: 5px;
+  background: var(--fill-1);
+  color: inherit;
+}
+.qe-format button:nth-child(2) {
+  font-style: italic;
+}
+.qe-format button:nth-child(3) {
+  text-decoration: underline;
+  margin-right: 5px;
+}
+.qe-format .qe-color {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+.qe-format input {
+  width: 25px;
+  height: 24px;
+  cursor: pointer;
+}
+.qe-media {
+  flex-wrap: wrap;
+}
+.qe-media span {
+  flex: 1;
+  font-size: 13px;
+}
+.qe-media img,
+.qe-media video {
+  width: 100%;
+  height: 135px;
+  object-fit: contain;
+  background: var(--fill-1);
+  border-radius: 10px;
+}
+.qe-media label {
+  position: relative;
+  cursor: pointer;
+}
+.qe-media input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.qe-media label:focus-within {
+  outline: 2px solid var(--accent);
+}
+.quick-edit footer .qe-error {
+  color: var(--danger, #ef5555);
+}
+.qe-format button,
+.qe-caption button {
+  border: 0;
+  cursor: pointer;
+  padding: 0;
+}
+.qe-caption button {
+  background: transparent;
+}
+.qe-format button:hover {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.qe-format input {
+  border: none;
+  background: none;
+  padding: 0;
+}
+.quick-edit footer button {
+  white-space: nowrap;
+  flex: none;
+}
+.qe-preview .deck-frame {
+  pointer-events: none;
+}
+@media (max-height: 600px) {
+  .quick-edit header,
+  .quick-edit footer {
+    padding-block: 10px;
+  }
+  .qe-left {
+    gap: 10px;
+  }
+}
+.qe-tools {
+  height: 49px;
+  flex: none;
+  border-top: 1px solid var(--separator);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  font-size: 14px;
+  color: var(--label-2);
+}
+.qe-tools .qe-format {
+  margin: 0;
+  gap: 12px;
+}
+.qe-tools .qe-format button {
+  width: 29px;
+  height: 29px;
+}
+.qe-tools .qe-format .qe-color {
+  width: 21px;
+  height: 21px;
+  box-shadow: 0 0 0 1px var(--separator);
+}
+.qe-tools label {
+  position: relative;
+  overflow: hidden;
+}
+.qe-tools input[type='file'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.qe-work.canvas-only {
+  grid-template-columns: 1fr;
+}
+.qe-work .qe-left {
+  padding: 12px;
+  gap: 12px;
+  min-height: 0;
+}
+.qe-work .qe-preview {
+  max-height: 100%;
+  width: auto;
+  height: calc(100% - 48px);
+  max-width: 100%;
+}
+.qe-work .qe-preview .deck-frame.preview {
+  pointer-events: auto;
+}
+.quick-edit header [aria-pressed='true'] {
+  color: var(--accent);
+}
+.qe-work.canvas-only {
+  background: var(--bg-canvas);
+}
+.qe-work.canvas-only .qe-left {
+  background: var(--fill-1);
+  padding: 12px 14px;
+  gap: 10px;
+}
+.qe-work.canvas-only .qe-preview {
+  height: calc(100% - 43px);
+}
+.qe-format button:active,
+.qe-format .qe-color:hover {
+  transform: scale(1.12);
+}
+.qe-bg .qe-list {
+  padding-top: 15px;
+}
+.qe-bg .qe-caption {
+  font-size: 14px;
+  color: var(--label-1);
+  margin-bottom: 12px;
+}
+.qe-bg .qe-caption button {
+  font-size: 13px;
+}
+.qe-bg-options,
+.qe-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.qe-bg-options .button {
+  padding: 0 3px;
+  height: 33px;
+}
+.qe-bg-options [aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+}
+.qe-upload {
+  position: relative;
+  overflow: hidden;
+}
+.qe-upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.qe-presets {
+  grid-template-columns: repeat(5, 1fr);
+  margin: 15px 0;
+  gap: 9px;
+}
+.qe-presets button {
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--separator);
+  cursor: pointer;
+}
+.qe-presets button:hover {
+  outline: 2px solid var(--accent);
+}
+.qe-pickers,
+.qe-pickers label,
+.qe-slider,
+.qe-bg-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.qe-pickers label {
+  font:
+    13px ui-monospace,
+    monospace;
+  text-transform: uppercase;
+  flex: 1;
+  padding: 5px 9px;
+  background: var(--fill-1);
+  border-radius: 8px;
+}
+.qe-pickers input {
+  cursor: pointer;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+.qe-slider {
+  margin: 14px 0;
+  font-size: 13px;
+}
+.qe-slider input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+.qe-slider output {
+  min-width: 42px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.qe-bg .qe-music {
+  border-top: 1px solid var(--separator);
+  margin-top: 22px;
+  padding-top: 21px;
+  height: auto;
+}
+.qe-bg audio,
+.qe-media audio {
+  width: 100%;
+  height: 38px;
+  margin-top: 14px;
+}
+.qe-bg small {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--label-2);
+  margin-top: 18px;
+  display: block;
+}
+.qe-bg-file {
+  width: 100%;
+  height: 104px;
+  background: var(--fill-1);
+  object-fit: contain;
+  border-radius: 8px;
+}
+.qe-work fieldset:not(.qe-bg) .segmented button {
+  padding-inline: 7px;
+}
+@media (max-width: 850px) {
+  .quick-edit header {
+    padding-inline: 12px;
+    gap: 5px;
+  }
+  .quick-edit header button {
+    padding-inline: 9px;
+  }
+  .quick-edit header strong {
+    font-size: 15px;
+  }
+  .quick-edit header span {
+    min-width: 0;
+  }
+}
+
+.qe-work .segmented button {
+  flex: 1;
+  white-space: nowrap;
+  min-width: 0;
+}
+.qe-bg .qe-list {
+  padding-bottom: 22px;
+}
+.qe-bg small {
+  margin-top: 12px;
+}
+.qe-bg .qe-music {
+  margin-top: 17px;
+  padding-top: 15px;
+}
+.qe-bg audio {
+  margin-top: 10px;
+}
+.qe-bg .qe-slider {
+  margin: 11px 0;
+}

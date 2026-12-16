@@ -1,11 +1,6 @@
 //! Opening a `.zip` folder that holds an HTML deck plus relative assets (spec §5).
-//!
-//! The entry document is chosen, then every relative resource it references is inlined so the
-//! result is one self-contained HTML document that the player can serve like any other deck.
-//! Stylesheets become `<style>` blocks, scripts are inlined, and binary assets become `data:`
-//! URLs. References that cannot be resolved are collected and reported instead of failing.
-
-// Not called from `read_deck` yet; remove once it is wired in.
+//! Scripts and styles are inlined. Supported media become file-backed assets.
+//! Unresolved references are reported to the caller.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -17,6 +12,7 @@ use lol_html::html_content::{ContentType, Element, TextChunk};
 use lol_html::{element, text, HandlerResult, HtmlRewriter, Settings};
 
 use crate::deck::DeckError;
+use crate::media::{self, Assets};
 
 const MIB: u64 = 1024 * 1024;
 const MAX_ENTRIES: usize = 2000;
@@ -34,6 +30,7 @@ const MAX_CANDIDATES: usize = 10;
 pub struct ZipDeck {
     /// The self-contained HTML document.
     pub html: Vec<u8>,
+    pub assets: Assets,
     /// Path of the entry document inside the archive.
     #[allow(dead_code)]
     pub entry: String,
@@ -53,7 +50,11 @@ fn damaged(detail: impl Into<String>) -> DeckError {
 }
 
 /// Reads a `.zip` folder, picks its entry document and inlines the resources it references.
+#[cfg(test)]
 pub fn read_zip_deck<R: Read + Seek>(reader: R, file_len: u64) -> Result<ZipDeck, DeckError> {
+    load(reader, file_len, false)
+}
+pub fn load<R: Read + Seek>(reader: R, file_len: u64, external: bool) -> Result<ZipDeck, DeckError> {
     let mut archive = zip::ZipArchive::new(reader).map_err(|_| error("not_a_package", "not a zip archive"))?;
     if archive.len() > MAX_ENTRIES {
         return Err(error("too_large", format!("more than {MAX_ENTRIES} entries")));
@@ -62,6 +63,7 @@ pub fn read_zip_deck<R: Read + Seek>(reader: R, file_len: u64) -> Result<ZipDeck
     // Check the central directory before decompressing anything.
     let mut files = Files::default();
     let mut total: u64 = 0;
+    let mut document_bytes = 0u64;
     for i in 0..archive.len() {
         let entry = archive.by_index_raw(i).map_err(|_| damaged("unreadable entry"))?;
         let raw = entry.name().map_err(|_| damaged("unreadable name"))?.into_owned();
@@ -73,9 +75,13 @@ pub fn read_zip_deck<R: Read + Seek>(reader: R, file_len: u64) -> Result<ZipDeck
         if entry.is_dir() || name.is_empty() || is_junk(&name) {
             continue;
         }
+        if !external || media::extension(mime_type(&name)).is_none() {
+            document_bytes = document_bytes.saturating_add(entry.size())
+        }
         files.insert(name, i);
     }
-    if total > MAX_UNCOMPRESSED || total > file_len.max(1).saturating_mul(MAX_RATIO) {
+    if document_bytes > MAX_UNCOMPRESSED || total > 4 * 1024 * MIB || total > file_len.max(1).saturating_mul(MAX_RATIO)
+    {
         return Err(error("too_large", "uncompressed size or ratio over the limit"));
     }
 
@@ -83,6 +89,8 @@ pub fn read_zip_deck<R: Read + Seek>(reader: R, file_len: u64) -> Result<ZipDeck
     let root = files.top_folder().map(|t| format!("{t}/")).unwrap_or_default();
     let mut ctx = Context {
         archive,
+        external,
+        assets: Assets::new(),
         files,
         root,
         base: parent_dir(&entry).to_string(),
@@ -112,7 +120,7 @@ pub fn read_zip_deck<R: Read + Seek>(reader: R, file_len: u64) -> Result<ZipDeck
     if html.len() > MAX_HTML {
         return Err(error("too_large", format!("inlined size {} bytes", html.len())));
     }
-    Ok(ZipDeck { html, entry, missing: ctx.missing, inlined: ctx.inlined })
+    Ok(ZipDeck { html, entry, assets: ctx.assets, missing: ctx.missing, inlined: ctx.inlined })
 }
 
 /// The entry document, either as stored or converted to UTF-8.
@@ -291,7 +299,7 @@ fn has_scheme(reference: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
 }
 
-fn mime_type(path: &str) -> &'static str {
+pub(crate) fn mime_type(path: &str) -> &'static str {
     let ext = path.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
     match ext.as_str() {
         "png" => "image/png",
@@ -338,6 +346,8 @@ fn data_url(mime: &str, bytes: &[u8]) -> String {
 
 /// State shared by the rewriting handlers.
 struct Context<R> {
+    external: bool,
+    assets: Assets,
     archive: zip::ZipArchive<R>,
     files: Files,
     /// Directory that `/`-rooted paths resolve against.
@@ -362,7 +372,12 @@ impl<R: Read + Seek> Context<R> {
         let entry = self.archive.by_index(index).map_err(|e| damaged(format!("cannot read entry: {e}")))?;
         let name = entry.name().map_err(|_| damaged("unreadable name"))?.into_owned();
         let declared = entry.size();
-        let mut data = Vec::with_capacity(declared.min(MAX_UNCOMPRESSED) as usize);
+        if declared > MAX_UNCOMPRESSED
+            || self.data.values().map(|v| v.len() as u64).sum::<u64>() + declared > MAX_UNCOMPRESSED
+        {
+            return Err(error("too_large", "oversized non-media reference"));
+        }
+        let mut data = Vec::with_capacity(declared as usize);
         entry
             .take(declared + 1)
             .read_to_end(&mut data)
@@ -415,8 +430,18 @@ impl<R: Read + Seek> Context<R> {
         let url = match self.urls.get(&index) {
             Some(url) => url.clone(),
             None => {
-                let data = self.read(index)?;
-                let url: Rc<str> = data_url(mime_type(&path), &data).into();
+                let url: Rc<str> = if let Some(ext) = media::extension(mime_type(&path)).filter(|_| self.external) {
+                    let entry = self.archive.by_index(index).map_err(|_| damaged("invalid media"))?;
+                    let size = entry.size();
+                    let name = media::stage(&mut self.assets, ext, entry.take(size + 1))?;
+                    if self.assets[&name].size != size {
+                        return Err(damaged("bad media size"));
+                    }
+                    name.into()
+                } else {
+                    let data = self.read(index)?;
+                    data_url(mime_type(&path), &data).into()
+                };
                 self.urls.insert(index, url.clone());
                 url
             }

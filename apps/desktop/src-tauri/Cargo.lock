@@ -1609,7 +1609,7 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
 name = "hppt-desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -1626,6 +1626,7 @@ dependencies = [
  "objc2-web-kit",
  "percent-encoding",
  "qrcode",
+ "regex",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -1633,6 +1634,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-single-instance",
+ "tempfile",
  "tokio",
  "tokio-tungstenite",
  "webview2-com",

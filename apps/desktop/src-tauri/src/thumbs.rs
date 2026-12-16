@@ -213,7 +213,7 @@ pub async fn deck_thumbnail(app: tauri::AppHandle, path: String, password: Optio
         Some(cover) => (cover, "png", "image/png"),
         None => {
             let _turn = thumbs.render.lock().await;
-            match render(&app, &thumbs, &deck.html, None).await {
+            match render(&app, &thumbs, &deck.html, None, deck.assets).await {
                 Some(jpeg) => (jpeg, "jpg", "image/jpeg"),
                 None => {
                     thumbs.failed.lock().unwrap().insert(key);
@@ -240,16 +240,22 @@ pub async fn step_thumbnail(app: tauri::AppHandle, id: String, index: u32) -> Op
     let thumbs = app.state::<Thumbnails>();
     let _turn = thumbs.render.lock().await;
     let html = app.state::<deck::DeckStore>().get(&id)?;
-    let jpeg = render(&app, &thumbs, &html, Some(index)).await?;
+    let jpeg = render(&app, &thumbs, &html, Some(index), app.state::<deck::DeckStore>().assets(&id).ok()?).await?;
     Some(data_url("image/jpeg", &jpeg))
 }
 
 /// A shelf source is raw HTML; a step source has already been prepared by DeckStore.
-async fn render(app: &tauri::AppHandle, thumbs: &Thumbnails, html: &[u8], step: Option<u32>) -> Option<Vec<u8>> {
+async fn render(
+    app: &tauri::AppHandle,
+    thumbs: &Thumbnails,
+    html: &[u8],
+    step: Option<u32>,
+    assets: crate::media::Assets,
+) -> Option<Vec<u8>> {
     let started = Instant::now();
     let decks = app.state::<deck::DeckStore>();
     let guarded = deck::inject(html, GUARD);
-    let id = if step.is_some() { decks.insert_prepared(guarded) } else { decks.insert(guarded) };
+    let id = decks.put(if step.is_some() { guarded } else { deck::inject_bridge(&guarded) }, assets);
     let (ready_tx, ready_rx) = oneshot::channel();
     thumbs.waiting.lock().unwrap().insert(id.clone(), ready_tx);
 
@@ -347,7 +353,7 @@ fn host_page(id: &str) -> String {
         "<!doctype html><html><head><meta charset=\"utf-8\"><style>\
 html,body{{margin:0;width:100%;height:100%;overflow:hidden;background:#000}}\
 iframe{{position:absolute;left:50%;top:50%;width:100%;height:100%;border:0;transform:translate(-50%,-50%);transform-origin:50% 50%}}\
-</style></head><body><iframe id=\"deck\" data-id=\"{id}\" src=\"/{id}\" sandbox=\"allow-scripts\" \
+</style></head><body><iframe id=\"deck\" data-id=\"{id}\" src=\"/{id}/index.html\" sandbox=\"allow-scripts\" \
 referrerpolicy=\"no-referrer\"></iframe><script>{HOST_SCRIPT}</script></body></html>"
     )
 }

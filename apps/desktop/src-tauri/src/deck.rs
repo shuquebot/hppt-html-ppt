@@ -1,13 +1,13 @@
 //! Loading decks from disk and serving them to the sandboxed presentation frame.
 //!
-//! Decks are kept in memory and served over the `hpptdeck` URI scheme with the content
+//! HTML stays in memory. Both HTML and file-backed media use `hpptdeck` with the content
 //! security policy from spec §6. The HPPT bridge script is injected into every deck.
 
+use crate::media::{self, Assets};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
@@ -21,7 +21,7 @@ pub const SCHEME: &str = "hpptdeck";
 const MIB: u64 = 1024 * 1024;
 pub(crate) const MAX_HTML: u64 = 16 * MIB;
 pub(crate) const MAX_PACKAGE: u64 = 24 * MIB;
-const MAX_ZIP: u64 = 64 * MIB;
+const MAX_ZIP: u64 = 4 * 1024 * MIB;
 const MAX_UNCOMPRESSED: u64 = 24 * MIB;
 const MAX_MANIFEST: u64 = 256 * 1024;
 const MAX_RATIO: u64 = 100;
@@ -71,33 +71,50 @@ pub struct LoadedDeck {
     pub missing: Vec<String>,
     /// The optional `cover.png` of a package, verified like every other entry.
     pub cover: Option<Vec<u8>>,
+    pub assets: Assets,
 }
 
+struct Slot {
+    html: Arc<Vec<u8>>,
+    assets: Assets,
+}
 #[derive(Default)]
 pub struct DeckStore {
-    next: AtomicU64,
-    decks: Mutex<HashMap<String, Arc<Vec<u8>>>>,
+    decks: Mutex<HashMap<String, Slot>>,
 }
-
 impl DeckStore {
+    #[cfg(test)]
     pub fn insert(&self, html: Vec<u8>) -> String {
         self.insert_prepared(inject_bridge(&html))
     }
-
-    /// A temporary thumbnail copy of an open deck already contains the bridge.
-    pub(crate) fn insert_prepared(&self, html: Vec<u8>) -> String {
-        let n = self.next.fetch_add(1, Ordering::Relaxed);
-        let nanos =
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0);
-        let id = format!("d{n:x}{nanos:08x}");
-        self.decks.lock().unwrap().insert(id.clone(), Arc::new(html));
+    #[cfg(test)]
+    pub fn insert_prepared(&self, html: Vec<u8>) -> String {
+        self.put(html, Assets::new())
+    }
+    pub fn put(&self, html: Vec<u8>, assets: Assets) -> String {
+        let mut token = [0; 16];
+        getrandom::fill(&mut token).expect("session entropy unavailable");
+        let id = format!("d{}", hex(&token));
+        self.decks.lock().unwrap().insert(id.clone(), Slot { html: Arc::new(html), assets });
         id
     }
-
     pub fn get(&self, id: &str) -> Option<Arc<Vec<u8>>> {
-        self.decks.lock().unwrap().get(id).cloned()
+        self.decks.lock().unwrap().get(id).map(|s| s.html.clone())
     }
-
+    pub fn assets(&self, id: &str) -> Result<Assets, DeckError> {
+        self.decks
+            .lock()
+            .unwrap()
+            .get(id)
+            .map(|s| s.assets.clone())
+            .ok_or_else(|| DeckError::new("not_found", "closed session"))
+    }
+    pub fn add(&self, id: &str, assets: Assets) -> Result<(), DeckError> {
+        let mut all = self.decks.lock().unwrap();
+        let slot = all.get_mut(id).ok_or_else(|| DeckError::new("not_found", "closed session"))?;
+        slot.assets.extend(assets);
+        Ok(())
+    }
     pub fn remove(&self, id: &str) {
         self.decks.lock().unwrap().remove(id);
     }
@@ -113,13 +130,21 @@ pub fn read_deck(path: &Path, password: Option<&str>) -> Result<LoadedDeck, Deck
     }
     match kind {
         DeckKind::Html => {
-            if meta.len() > MAX_HTML {
+            if meta.len() > 256 * MIB {
                 return Err(DeckError::new("too_large", format!("{} bytes", meta.len())));
             }
             let html = std::fs::read(path).map_err(|e| DeckError::new("not_found", e.to_string()))?;
-            Ok(LoadedDeck { kind, html, manifest: None, encrypted: false, missing: Vec::new(), cover: None })
+            let mut assets = Assets::new();
+            let html = if meta.len() > MAX_HTML { media::separate(html, &mut assets)? } else { html };
+            if html.len() as u64 > MAX_HTML {
+                return Err(DeckError::new("too_large", "document exceeds 16 MiB"));
+            }
+            Ok(LoadedDeck { kind, html, manifest: None, encrypted: false, missing: Vec::new(), cover: None, assets })
         }
         DeckKind::Hppt => {
+            if media::peek(path).as_deref() == Some(media::FORMAT) {
+                return media::read(path);
+            }
             // Room for the encryption wrapper around a package of the maximum size.
             if meta.len() > MAX_PACKAGE + 64 * 1024 {
                 return Err(DeckError::new("too_large", format!("{} bytes", meta.len())));
@@ -135,7 +160,15 @@ pub fn read_deck(path: &Path, password: Option<&str>) -> Result<LoadedDeck, Deck
             };
             let len = bytes.len() as u64;
             let (html, manifest, cover) = read_package_with_cover(std::io::Cursor::new(bytes), len)?;
-            Ok(LoadedDeck { kind, html, manifest: Some(manifest), encrypted, missing: Vec::new(), cover })
+            Ok(LoadedDeck {
+                kind,
+                html,
+                manifest: Some(manifest),
+                encrypted,
+                missing: Vec::new(),
+                cover,
+                assets: Assets::new(),
+            })
         }
         // A folder packed as .zip: its resources are inlined into one document.
         DeckKind::Zip => {
@@ -143,13 +176,14 @@ pub fn read_deck(path: &Path, password: Option<&str>) -> Result<LoadedDeck, Deck
                 return Err(DeckError::new("too_large", format!("{} bytes", meta.len())));
             }
             let file = std::fs::File::open(path).map_err(|e| DeckError::new("not_found", e.to_string()))?;
-            let deck = crate::zipdeck::read_zip_deck(file, meta.len())?;
+            let deck = crate::zipdeck::load(file, meta.len(), true)?;
             Ok(LoadedDeck {
                 kind,
                 html: deck.html,
                 manifest: None,
                 encrypted: false,
                 missing: deck.missing,
+                assets: deck.assets,
                 cover: None,
             })
         }
@@ -329,11 +363,26 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 
 /// Handles `hpptdeck://localhost/<id>` (and `http://hpptdeck.localhost/<id>` on Windows).
 pub fn serve(store: &DeckStore, request: &Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> {
-    let id = request.uri().path().trim_start_matches('/');
+    let path = request.uri().path().trim_start_matches('/');
+    let (id, resource) = path.split_once('/').unwrap_or((path, "index.html"));
+    if resource != "index.html" {
+        let asset = store.decks.lock().unwrap().get(id).and_then(|s| s.assets.get(resource)).cloned();
+        return asset
+            .and_then(|a| media::serve(request, resource, a))
+            .unwrap_or_else(|| Response::builder().status(404).body(Cow::Borrowed(&[][..])).unwrap());
+    }
+    #[cfg(windows)]
+    let origin = "http://hpptdeck.localhost";
+    #[cfg(not(windows))]
+    let origin = "hpptdeck://localhost";
+    let allowed = format!("{origin}/{id}/assets/");
+    let csp = DECK_CSP
+        .replace("img-src data:", &format!("img-src {allowed} data:"))
+        .replace("media-src data:", &format!("media-src {allowed} data:"));
     match store.get(id) {
         Some(html) => Response::builder()
             .header("Content-Type", "text/html; charset=utf-8")
-            .header("Content-Security-Policy", DECK_CSP)
+            .header("Content-Security-Policy", csp)
             .header("Cache-Control", "no-store")
             .header("X-Content-Type-Options", "nosniff")
             .body(Cow::Owned(html.as_ref().clone()))

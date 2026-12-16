@@ -1,6 +1,6 @@
 // Bridge to the Tauri backend. When the interface runs in a plain browser
 // (design review, tests), the same functions fall back to browser APIs.
-import { isTauri, invoke } from '@tauri-apps/api/core'
+import { isTauri, invoke, convertFileSrc } from '@tauri-apps/api/core'
 import type { Appearance } from '@hppt/ui/theme'
 
 export type DeckKind = 'html' | 'hppt' | 'zip'
@@ -149,7 +149,7 @@ async function nativeOpen(command: string, args: Record<string, unknown>): Promi
   const { convertFileSrc } = await import('@tauri-apps/api/core')
   try {
     const info = await invoke<NativeDeckInfo>(command, args)
-    return { id: info.id, src: convertFileSrc(info.id, 'hpptdeck'), kind: info.kind, manifest: info.manifest, encrypted: info.encrypted, missing: info.missing }
+    return { id: info.id, src: convertFileSrc(info.id, 'hpptdeck') + '/index.html', kind: info.kind, manifest: info.manifest, encrypted: info.encrypted, missing: info.missing }
   } catch (e) {
     throw toDeckError(e)
   }
@@ -179,8 +179,9 @@ export async function openDeck(path: string, password?: string): Promise<DeckHan
 }
 
 /** Opens deck HTML that ships with the app, such as the sample deck. */
-export async function openDeckSource(html: string): Promise<DeckHandle> {
-  if (inTauri) return nativeOpen('open_deck_source', { html })
+export async function openDeckSource(html: string, session?: MediaSession): Promise<DeckHandle> {
+  if (inTauri) return nativeOpen('open_deck_source', { html, assetId: session?.id ?? null })
+  if (session) for (const [name, uri] of session.files) html = html.replaceAll(name, uri)
   return previewHandle(html)
 }
 
@@ -258,5 +259,84 @@ export function onOpenRequest(handler: () => void): () => void {
   return () => {
     disposed = true
     unlisten?.()
+  }
+}
+
+export type MediaSession = { id: string; files: Map<string, string> }
+export async function editableSource(path: string): Promise<{ session: MediaSession; html: string }> {
+  const files = new Map<string, string>()
+  if (inTauri) {
+    const [id, html] = await invoke<[string, string]>('begin_edit', { path })
+    return { session: { id, files }, html }
+  }
+  const response = await fetch(path)
+  if (!response.ok) throw new DeckOpenError('not_found')
+  const raw = await response.text()
+  const html = import.meta.env.DEV ? await (await import('./webMedia')).extract(files, raw) : raw
+  return { session: { id: '', files }, html }
+}
+export function releaseEdit(session: MediaSession) {
+  if (session.id) void invoke('close_deck', { id: session.id })
+  session.files.clear()
+}
+export function mediaUrl(session: MediaSession | undefined, value: string) {
+  if (value.startsWith('data:')) return value
+  if (!session || !/^assets\/[0-9a-f]{64}\.[a-z0-9]+$/.test(value)) return undefined
+  return inTauri ? convertFileSrc(session.id, 'hpptdeck') + '/' + value : session.files.get(value)
+}
+const extensions = {
+  image: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif'],
+  audio: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac', 'opus'],
+  video: ['mp4', 'webm', 'm4v', 'mov'],
+}
+export async function addMedia(session: MediaSession, file: File | null, kind: keyof typeof extensions) {
+  if (inTauri) {
+    const { open } = await import('@tauri-apps/plugin-dialog')
+    const path = await open({ multiple: false, filters: [{ name: kind.toUpperCase(), extensions: extensions[kind] }] })
+    if (!path) return null
+    const value = await invoke<string>('add_media', { id: session.id, path, kind })
+    return { value, filename: path.split(/[\\/]/).pop() }
+  }
+  if (!file || !import.meta.env.DEV) return null
+  return { value: await (await import('./webMedia')).add(session.files, file), filename: file.name }
+}
+
+export async function saveEdit(
+  path: string,
+  original: string,
+  html: string,
+  saveAs: boolean,
+  importing: boolean,
+  session: MediaSession,
+) {
+  if (!inTauri) {
+    if (!import.meta.env.DEV) throw new DeckOpenError('write_failed')
+    const name = path.split(/[\\/]/).pop() || 'HPPT.html'
+    return (await import('./webMedia')).download(session.files, name.replace(/\.[^.]+$/, ''), html)
+  }
+  let dest: string | null = null
+  if (saveAs || importing) {
+    const { save } = await import('@tauri-apps/plugin-dialog')
+    const filters = [{ name: 'HPPT', extensions: ['hppt'] }]
+    if (saveAs) filters.push({ name: 'HTML', extensions: ['html', 'htm'] })
+    dest = await save({ defaultPath: path.replace(/\.[^./\\]+$/, '.hppt'), filters })
+    if (dest && !saveAs && kindOf(dest) !== 'hppt') throw new DeckOpenError('unsupported_kind')
+    if (!dest) return null
+  }
+  await invoke('save_edit', { path, original, html, dest, id: session.id })
+  return dest ?? path
+}
+
+// Keyboard accelerators must work even when focus is inside an untrusted deck.
+// Only the native menu and the host can save. Frame messages never authorize writes.
+export async function editMenu(text: string, items: { text: string; accelerator: string; action: () => void }[]) {
+  const { Menu } = await import('@tauri-apps/api/menu')
+  const menu = isMac ? await Menu.default() : await Menu.new()
+  await menu.insert({ text, items }, isMac ? 1 : 0)
+  const previous = isMac ? await menu.setAsAppMenu() : await menu.setAsWindowMenu()
+  return async () => {
+    if (isMac) await previous?.setAsAppMenu()
+    else await (previous ?? (await Menu.new())).setAsWindowMenu()
+    await menu.close()
   }
 }

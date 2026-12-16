@@ -18,6 +18,7 @@ export function DeckFrame({
   audio = SILENT_COPY,
   orbit,
   preview = false,
+  editing = false,
   staging = false,
   onPrepared,
   rounded = preview,
@@ -43,6 +44,7 @@ export function DeckFrame({
   audio?: DeckAudio
   /** A silent copy for the presenter: no autoplay, no pointer input. */
   preview?: boolean
+  editing?: boolean
   orbit?: OrbitDrag
   staging?: boolean
   onPrepared?: () => void
@@ -97,6 +99,7 @@ export function DeckFrame({
   // A script can request focus even through a click shield. Give the keys back to the
   // host, without activating an app or a window the user has switched away from.
   useEffect(() => {
+    if (editing) return
     const recover = () => {
       const frame = frameRef.current
       if (frame && document.activeElement === frame && document.hasFocus()) {
@@ -107,7 +110,7 @@ export function DeckFrame({
     const onBlur = () => queueMicrotask(recover)
     window.addEventListener('blur', onBlur)
     return () => window.removeEventListener('blur', onBlur)
-  }, [])
+  }, [editing])
 
   // Only messages from the frame this component created are listened to.
   useEffect(() => {
@@ -193,9 +196,9 @@ export function DeckFrame({
           sandbox="allow-scripts"
           allow={allow}
           referrerPolicy="no-referrer"
-          inert
+          inert={!editing}
           tabIndex={-1}
-          aria-hidden={preview || undefined}
+          aria-hidden={(preview && !editing) || undefined}
           onLoad={() => {
             setLoaded(true)
             sendSound()
