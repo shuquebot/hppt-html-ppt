@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "resources": {
+      "target/HPPT-NOTICES.txt": "HPPT-NOTICES.txt"
+    }
+  }
+}
