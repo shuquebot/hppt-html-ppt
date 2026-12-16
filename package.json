@@ -1,0 +1,13 @@
+{
+  "name": "hppt",
+  "private": true,
+  "license": "MIT",
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "dev": "npm run tauri --workspace @hppt/desktop -- dev",
+    "build": "npm run tauri --workspace @hppt/desktop -- build",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "check:docs": "node scripts/check-docs.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

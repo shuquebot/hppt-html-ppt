@@ -1,0 +1,4 @@
+# Matches the existing code style (wide lines, compact single-line items),
+# so formatting stays a small diff.
+max_width = 120
+use_small_heuristics = "Max"

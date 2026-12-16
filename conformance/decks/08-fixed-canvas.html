@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- HPPT conformance deck fixed-canvas. See conformance/README.md. MIT. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="hppt-viewport" content="width=1280, height=720">
+<style>
+  body { width: 1280px; height: 720px; }
+  html { background: #000; }
+  .frame { position: fixed; left: 0; top: 0; width: 1280px; height: 720px; box-sizing: border-box;
+    border: 6px solid #f2b54a; pointer-events: none; }
+  .circle { position: fixed; left: 440px; top: 160px; width: 400px; height: 400px; border-radius: 50%;
+    border: 6px solid #7fd18b; box-sizing: border-box; display: none; }
+  [data-step="1"] .circle { display: block; }
+</style>
+<title>Fixed canvas via hppt-viewport</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #101114; color: #eeece6; }
+  body { box-sizing: border-box; display: grid; grid-template-rows: auto 1fr auto; gap: 2vh;
+    padding: max(3vh, 16px) max(4vw, 16px);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial,
+      "PingFang SC", "Hiragino Sans", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .id { font: 600 clamp(11px, 1.3vw, 18px)/1 ui-monospace, Menlo, Consolas, monospace;
+    letter-spacing: .06em; text-transform: uppercase; color: #f2b54a; }
+  h1 { font-size: clamp(22px, 3.4vw, 54px); line-height: 1.1; margin: .35em 0 .3em; letter-spacing: -0.01em; }
+  .expect { margin: 0; max-width: 72ch; color: rgba(238, 236, 230, .68); font-size: clamp(13px, 1.25vw, 19px); }
+  main { display: grid; place-items: center; text-align: center; min-height: 0; }
+  #step { font: 700 clamp(48px, 16vmin, 240px)/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  #sub { color: rgba(238, 236, 230, .68); font-size: clamp(14px, 1.6vw, 24px); margin-top: 1vh; }
+  #log { list-style: none; margin: 0; padding: 0; max-height: 22vh; overflow: hidden;
+    font: clamp(11px, 1vw, 14px)/1.5 ui-monospace, Menlo, Consolas, monospace; color: rgba(238, 236, 230, .6); }
+  .ok { color: #7fd18b; } .bad { color: #ff8a7a; }
+</style>
+</head>
+<body>
+<header>
+  <div class="id">HPPT conformance · fixed-canvas</div>
+  <h1>Fixed canvas via hppt-viewport</h1>
+  <p class="expect">Declares a 1280 x 720 canvas. The host renders it at exactly that size and scales it uniformly, letterboxed on black. The deck reports OK only if it sees 1280 x 720.</p>
+</header>
+<main><div><div id="step" style="font-size:96px">0</div><div id="sub"></div></div><div class="frame"></div><div class="circle"></div></main>
+<ul id="log"></ul>
+<script>
+// Conformance helper (identical in every deck): shows the step and keeps a short log.
+var T = {
+  show: function (i, total, sub) {
+    document.getElementById('step').textContent = String(i)
+    document.getElementById('sub').textContent = (total ? 'step ' + i + ' of 0–' + (total - 1) : 'step ' + i) + (sub ? ' · ' + sub : '')
+  },
+  log: function (msg, cls) {
+    var li = document.createElement('li')
+    li.textContent = new Date().toISOString().slice(11, 23) + '  ' + msg
+    if (cls) li.className = cls
+    var log = document.getElementById('log')
+    log.insertBefore(li, log.firstChild)
+    while (log.children.length > 12) log.removeChild(log.lastChild)
+  },
+  // Keyboard navigation for direct viewing in a browser (spec section 2.2 rule 8).
+  keys: function (move) {
+    addEventListener('keydown', function (e) {
+      var d = { ArrowRight: 1, ArrowDown: 1, ' ': 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key]
+      if (d) { e.preventDefault(); move(d) }
+    })
+  }
+}
+</script>
+<script>
+var N = 2
+
+var current = 0
+function render() {
+  var ok = innerWidth === 1280 && innerHeight === 720
+  document.getElementById('step').textContent = innerWidth + ' × ' + innerHeight
+  var sub = document.getElementById('sub')
+  sub.textContent = (ok ? 'OK: exactly 1280 × 720' : 'MISMATCH: expected 1280 × 720') + ' · step ' + current + ' of 0–1'
+  sub.className = ok ? 'ok' : 'bad'
+}
+function goto(i) {
+  i = Math.max(0, Math.min(N - 1, Math.floor(Number(i) || 0)))
+  current = i
+  document.body.dataset.step = String(i)
+  render()
+  T.log('goto(' + i + ')')
+}
+addEventListener('resize', render)
+window.hppt = { version: 1, steps: [{ title: 'Canvas size' }, { title: 'Circle test' }], goto: goto }
+T.keys(function (d) { goto(current + d) })
+goto(0)
+</script>
+</body>
+</html>

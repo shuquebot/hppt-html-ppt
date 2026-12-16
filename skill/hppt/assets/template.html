@@ -1,0 +1,373 @@
+<!doctype html>
+<!--
+  HPPT starter deck (responsive). MIT.
+
+  - Fills any screen from 4:3 to 21:9. Every size derives from --u (1/100 of a
+    16:9 content area), so nothing overflows when the aspect ratio changes.
+  - Theme: set data-theme="dark" or data-theme="light" on <html>. Both themes
+    share the same tokens; change --accent to retheme. Use one accent only.
+  - One <section class="hppt-slide"> per page. Elements with class
+    "hppt-step" appear one step at a time; give several elements the same
+    data-step value to reveal them together.
+  - Speaker notes go in <aside class="hppt-note"> (plain text, never shown).
+  - The reference runtime is inlined at the end of <body>. Do not modify it.
+  - Fixed canvas only if the user asks for one: add
+    <meta name="hppt-viewport" content="width=1920, height=1080"> and wrap the
+    slides in <div class="hppt-stage">.
+-->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deck title</title>
+<style>
+  :root {
+    /* One unit = 1/100 of the largest 16:9 area that fits the screen. */
+    --u: min(1vw, 1.7778vh);
+    --sans: system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial,
+      "PingFang SC", "Hiragino Sans", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    --serif: Georgia, "Noto Serif", "Times New Roman",
+      "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+    --mono: ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
+
+    --text-display: calc(var(--u) * 6.6);
+    --text-title: calc(var(--u) * 4.2);
+    --text-lead: calc(var(--u) * 2.5);
+    --text-body: calc(var(--u) * 2.2);
+    --text-small: calc(var(--u) * 1.45);
+    --pad-block: calc(var(--u) * 5.6);
+    --pad-inline: max(calc(var(--u) * 7), calc((100vw - var(--u) * 172) / 2));
+    --ease: cubic-bezier(.2, .7, .2, 1);
+  }
+  [data-theme="dark"] {
+    --bg: #0d0e10;
+    --fg: #f3f1ec;
+    --muted: rgba(243, 241, 236, .64);
+    --faint: rgba(243, 241, 236, .14);
+    --accent: #f2b54a;
+  }
+  [data-theme="light"] {
+    --bg: #f6f4ef;
+    --fg: #16171a;
+    --muted: rgba(22, 23, 26, .66);
+    --faint: rgba(22, 23, 26, .14);
+    --accent: #9a5600;
+  }
+
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); }
+  body { font: 400 var(--text-body)/1.45 var(--sans); -webkit-font-smoothing: antialiased;
+    font-kerning: normal; counter-reset: page; }
+
+  /* Slides */
+  .hppt-slide { position: fixed; inset: 0; box-sizing: border-box;
+    padding: var(--pad-block) var(--pad-inline);
+    display: flex; flex-direction: column; justify-content: center;
+    opacity: 0; visibility: hidden; transition: opacity .5s var(--ease), visibility 0s .5s;
+    counter-increment: page; }
+  .hppt-slide.hppt-active { opacity: 1; visibility: visible; transition: opacity .5s var(--ease); }
+  .hppt-slide::after { content: counter(page, decimal-leading-zero); position: absolute;
+    inset-inline-end: var(--pad-inline); bottom: calc(var(--u) * 3.2);
+    font: 500 var(--text-small)/1 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .hppt-slide.cover::after, .hppt-slide.closing::after { content: none; }
+
+  .hppt-step { opacity: 0; transform: translateY(calc(var(--u) * 1.1));
+    transition: opacity .5s var(--ease), transform .5s var(--ease); }
+  .hppt-step.hppt-shown { opacity: 1; transform: none; }
+  .hppt-note { display: none; }
+  /* Jumps and backward moves snap into place. */
+  .hppt-jump .hppt-slide, .hppt-jump .hppt-step { transition: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .hppt-slide, .hppt-step { transition: opacity .2s linear; transform: none; }
+  }
+
+  /* Type */
+  h1, h2, h3, p, blockquote, ol, ul { margin: 0; }
+  h1 { font-size: var(--text-display); font-weight: 650; line-height: 1.04; letter-spacing: -0.025em;
+    max-width: 16ch; text-wrap: balance; }
+  h2 { font-size: var(--text-title); font-weight: 650; line-height: 1.1; letter-spacing: -0.015em;
+    max-width: 22ch; text-wrap: balance; }
+  :lang(zh) h1, :lang(ja) h1, :lang(ko) h1, :lang(zh) h2, :lang(ja) h2, :lang(ko) h2 { letter-spacing: 0; }
+  .kicker { font: 500 var(--text-small)/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: calc(var(--u) * 2.4); }
+  .lead { font-size: var(--text-lead); line-height: 1.4; color: var(--muted); max-width: 34ch;
+    margin-top: calc(var(--u) * 2.4); }
+  .meta { margin-top: calc(var(--u) * 6); padding-top: calc(var(--u) * 1.6);
+    border-top: 1px solid var(--faint); font-size: var(--text-small); color: var(--muted);
+    display: flex; gap: calc(var(--u) * 3); }
+
+  /* Section divider */
+  .section .numeral { font: 300 calc(var(--u) * 15)/.9 var(--sans); color: var(--accent);
+    letter-spacing: -0.04em; font-variant-numeric: tabular-nums; margin-bottom: calc(var(--u) * 2.4); }
+
+  /* Points */
+  .points { list-style: none; padding: 0; margin-top: calc(var(--u) * 4.4);
+    display: grid; gap: calc(var(--u) * 2.6); max-width: 64ch; counter-reset: point; }
+  .points li { display: grid; grid-template-columns: calc(var(--u) * 5) 1fr; align-items: baseline;
+    counter-increment: point; padding-top: calc(var(--u) * 2.2); border-top: 1px solid var(--faint); }
+  .points li::before { content: counter(point, decimal-leading-zero); font: 500 var(--text-small)/1 var(--mono);
+    color: var(--accent); }
+  .points strong { font-weight: 650; }
+  .points span { color: var(--muted); }
+
+  /* Quote */
+  blockquote { font: 400 calc(var(--u) * 4)/1.25 var(--serif); letter-spacing: -0.01em; max-width: 28ch;
+    text-wrap: balance; }
+  blockquote::before { content: "\201C"; display: block; font-size: calc(var(--u) * 9); line-height: .6;
+    color: var(--accent); margin-bottom: calc(var(--u) * 1.2); }
+  :lang(zh) blockquote::before { content: "\300C"; font-size: calc(var(--u) * 5); line-height: 1; }
+  .cite { margin-top: calc(var(--u) * 3.6); font-size: var(--text-small); color: var(--muted); }
+
+  /* Big number */
+  .figure { font: 650 calc(var(--u) * 19)/.9 var(--sans); letter-spacing: -0.045em;
+    font-variant-numeric: tabular-nums lining-nums; }
+  .figure small { font-size: .38em; letter-spacing: -0.02em; color: var(--accent); margin-inline-start: .08em; }
+  .figure-caption { font-size: var(--text-lead); max-width: 30ch; margin-top: calc(var(--u) * 2.4); }
+  .figure-source { font-size: var(--text-small); color: var(--muted); margin-top: calc(var(--u) * 4.4); }
+
+  /* Two columns */
+  .columns { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 6);
+    margin-top: calc(var(--u) * 4.4); }
+  .column h3 { font: 500 var(--text-small)/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase;
+    color: var(--muted); padding-bottom: calc(var(--u) * 1.4); border-bottom: 1px solid var(--faint);
+    margin: 0 0 calc(var(--u) * 2); }
+  .column.after h3 { color: var(--accent); border-color: var(--accent); }
+  .column ul { list-style: none; padding: 0; display: grid; gap: calc(var(--u) * 1.4); }
+  .column.before li { color: var(--muted); }
+
+  /* Closing */
+  .closing h1 { max-width: none; }
+  .closing .contact { margin-top: calc(var(--u) * 5); font: 500 var(--text-lead)/1.3 var(--sans); color: var(--accent); }
+</style>
+</head>
+<body>
+
+<section class="hppt-slide cover" data-title="Title">
+  <p class="kicker">Team offsite · December 2026</p>
+  <h1>A title that states the point</h1>
+  <p class="lead">One sentence on why this talk matters to the people in the room.</p>
+  <div class="meta"><span>Presenter name</span><span>Role, organisation</span></div>
+  <aside class="hppt-note">Introduce yourself in one sentence. Say what the audience will be able to do after these ten minutes.</aside>
+</section>
+
+<section class="hppt-slide section" data-title="Section: Where we are">
+  <div class="numeral">01</div>
+  <h2>Where we are</h2>
+  <aside class="hppt-note">Short pause. Section dividers give the room a moment to reset.</aside>
+</section>
+
+<section class="hppt-slide" data-title="Three things changed">
+  <h2>Three things changed this year</h2>
+  <ol class="points">
+    <li class="hppt-step"><p><strong>Costs fell.</strong> <span>The same work takes a tenth of the budget.</span></p></li>
+    <li class="hppt-step"><p><strong>Tools got closer.</strong> <span>Everyone has an assistant at hand.</span></p></li>
+    <li class="hppt-step"><p><strong>Expectations rose.</strong> <span>Good enough is no longer enough.</span></p></li>
+  </ol>
+  <aside class="hppt-note">One point per click. Give each its own example; do not read the slide aloud.</aside>
+</section>
+
+<section class="hppt-slide" data-title="Quote">
+  <blockquote>Simplicity is not the absence of clutter; it is the presence of a clear point.</blockquote>
+  <p class="cite hppt-step">Placeholder attribution, source and year</p>
+  <aside class="hppt-note">Let the quote land before revealing who said it. Replace it with a real, attributed quote.</aside>
+</section>
+
+<section class="hppt-slide" data-title="Key number">
+  <div class="figure">3.4<small>×</small></div>
+  <p class="figure-caption">faster from first draft to final deck</p>
+  <p class="figure-source hppt-step">Placeholder source: internal survey, n = 120, 2026</p>
+  <aside class="hppt-note">State the number, then stop talking for two seconds. Reveal the source when asked or on the next click.</aside>
+</section>
+
+<section class="hppt-slide" data-title="Before and after">
+  <h2>Before and after</h2>
+  <div class="columns">
+    <div class="column before hppt-step" data-step="before">
+      <h3>Before</h3>
+      <ul><li>Slides built by hand</li><li>Fonts missing on the venue laptop</li><li>Notes on paper</li></ul>
+    </div>
+    <div class="column after hppt-step" data-step="after">
+      <h3>After</h3>
+      <ul><li>One HTML file, works offline</li><li>System fonts, same on every screen</li><li>Notes in the presenter view</li></ul>
+    </div>
+  </div>
+  <aside class="hppt-note">Reveal the left column, describe the pain, then reveal the right column as the answer.</aside>
+</section>
+
+<section class="hppt-slide closing" data-title="Thank you">
+  <h1>Thank you</h1>
+  <p class="lead">The one sentence you want people to remember.</p>
+  <p class="contact hppt-step">name@example.org</p>
+  <aside class="hppt-note">Repeat the key sentence. Then take questions.</aside>
+</section>
+
+<!-- hppt-runtime: begin (assets/hppt-runtime.js, unmodified) -->
+<script>
+/*! hppt-runtime v1 · https://hppt.dev
+MIT License
+
+Copyright (c) 2026 HPPT contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+// Reference implementation of the HPPT deck protocol v1.
+//
+// Authors write declarative markup:
+//   <section class="hppt-slide" data-title="...">   one slide
+//     <p class="hppt-step">...</p>                  revealed one step at a time
+//     <aside class="hppt-note">...</aside>          speaker notes (never shown)
+//   </section>
+// Optionally wrap all slides in <div class="hppt-stage"> to get a fixed
+// 1920x1080 canvas that is scaled to fit the window.
+//
+// This script builds window.hppt, handles keyboard navigation when the deck is
+// opened directly in a browser, and supports #hppt=<step> deep links.
+// Paste it unmodified at the end of <body>.
+(function () {
+  'use strict'
+  if (window.hppt) return // never install twice
+
+  var W = 1920
+  var H = 1080
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.hppt-slide'))
+  var plan = [] // one entry per step: { slide, page, groups, title, note }
+  var current = -1
+
+  slides.forEach(function (slide, p) {
+    // Group reveal elements: same data-step value = revealed together.
+    var groups = []
+    var byKey = {}
+    Array.prototype.forEach.call(slide.querySelectorAll('.hppt-step'), function (el, i) {
+      var key = el.getAttribute('data-step') || 'auto' + i
+      if (!(key in byKey)) {
+        byKey[key] = groups.length
+        groups.push([])
+      }
+      groups[byKey[key]].push(el)
+    })
+    var heading = slide.querySelector('h1,h2,h3')
+    var title = (slide.getAttribute('data-title') || (heading ? heading.textContent : '') || '').trim()
+    var noteEl = slide.querySelector('.hppt-note')
+    var note = noteEl ? noteEl.textContent.trim() : ''
+    for (var g = 0; g <= groups.length; g++) {
+      plan.push({
+        slide: slide,
+        page: p + 1,
+        shown: groups.slice(0, g),
+        title: g === 0 ? title : title + ' (' + (g + 1) + ')',
+        note: g === 0 ? note : '',
+      })
+    }
+  })
+  if (!plan.length) return // nothing to drive; hosts will treat the page as a single slide
+
+  function clamp(i) {
+    i = Math.floor(Number(i) || 0)
+    return Math.max(0, Math.min(plan.length - 1, i))
+  }
+
+  function goto(index) {
+    var i = clamp(index)
+    var from = current
+    var step = plan[i]
+    current = i
+    // Jumps and backward moves snap into place; only a single forward step animates.
+    document.documentElement.classList.toggle('hppt-jump', !(from >= 0 && i === from + 1))
+    // Every slide gets a state derived only from i, so the result never depends
+    // on history: earlier slides are fully revealed, later slides are reset.
+    slides.forEach(function (s, p) {
+      s.classList.toggle('hppt-active', s === step.slide)
+      var revealAll = p + 1 < step.page
+      Array.prototype.forEach.call(s.querySelectorAll('.hppt-step'), function (el) {
+        el.classList.toggle('hppt-shown', revealAll)
+      })
+    })
+    step.shown.forEach(function (group) {
+      group.forEach(function (el) {
+        el.classList.add('hppt-shown')
+      })
+    })
+    try {
+      history.replaceState(null, '', '#hppt=' + i)
+    } catch (e) {
+      // Sandboxed or file:// contexts may refuse; the hash is only a convenience.
+    }
+    var event
+    try {
+      event = new CustomEvent('hppt:step', { detail: { index: i, page: step.page, from: from } })
+    } catch (e) {
+      event = document.createEvent('CustomEvent')
+      event.initCustomEvent('hppt:step', false, false, { index: i, page: step.page, from: from })
+    }
+    window.dispatchEvent(event)
+    return new Promise(function (resolve) {
+      setTimeout(resolve, 450)
+    })
+  }
+
+  window.hppt = {
+    version: 1,
+    title: document.title,
+    steps: plan.map(function (s) {
+      var out = { title: s.title, page: s.page }
+      if (s.note) out.note = s.note
+      return out
+    }),
+    goto: goto,
+  }
+
+  // Keyboard navigation for standalone viewing. Hosts never focus the deck, so
+  // this does not interfere when the deck is played inside a player.
+  var keys = {
+    ArrowRight: 1, ArrowDown: 1, PageDown: 1, ' ': 1, Enter: 1,
+    ArrowLeft: -1, ArrowUp: -1, PageUp: -1, Backspace: -1,
+  }
+  window.addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return
+    var t = e.target
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+    if (e.key in keys) goto(current + keys[e.key])
+    else if (e.key === 'Home') goto(0)
+    else if (e.key === 'End') goto(plan.length - 1)
+    else return
+    e.preventDefault()
+  })
+
+  // Scale the optional fixed canvas to fit the window, centered (letterboxed).
+  var stage = document.querySelector('.hppt-stage')
+  function fit() {
+    if (!stage) return
+    var k = Math.min(window.innerWidth / W, window.innerHeight / H)
+    stage.style.position = 'absolute'
+    stage.style.width = W + 'px'
+    stage.style.height = H + 'px'
+    stage.style.left = (window.innerWidth - W * k) / 2 + 'px'
+    stage.style.top = (window.innerHeight - H * k) / 2 + 'px'
+    stage.style.transformOrigin = '0 0'
+    stage.style.transform = 'scale(' + k + ')'
+  }
+  window.addEventListener('resize', fit)
+  fit()
+
+  var match = /#hppt=(\d+)/.exec(location.hash)
+  goto(match ? Number(match[1]) : 0)
+})()
+</script>
+<!-- hppt-runtime: end -->
+</body>
+</html>

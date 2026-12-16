@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why now</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  .hppt-stage {
+    background: #f4f1ea; color: #161616;
+    font: 40px/1.45 system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial,
+      "PingFang SC", "Hiragino Sans", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  }
+  .hppt-slide { position: absolute; inset: 0; padding: 140px 160px; box-sizing: border-box;
+    opacity: 0; visibility: hidden; transition: opacity .4s; }
+  .hppt-slide.hppt-active { opacity: 1; visibility: visible; }
+  .hppt-slide h1 { font-size: 112px; line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 56px; }
+  .hppt-step { opacity: 0; transform: translateY(24px); transition: opacity .4s, transform .4s; }
+  .hppt-step.hppt-shown { opacity: 1; transform: none; }
+  .hppt-note { display: none; }
+  /* Jumps and backward moves snap into place. */
+  .hppt-jump .hppt-slide, .hppt-jump .hppt-step { transition: none; }
+  @media (prefers-reduced-motion: reduce) { .hppt-slide, .hppt-step { transition: none; } }
+</style>
+</head>
+<body>
+<div class="hppt-stage">
+  <section class="hppt-slide" data-title="Why now">
+    <h1>Why now</h1>
+    <p>Press → to continue.</p>
+    <aside class="hppt-note">Introduce yourself in 30 seconds.</aside>
+  </section>
+  <section class="hppt-slide">
+    <h1>Two shifts</h1>
+    <p class="hppt-step">Making a deck costs a tenth of what it did.</p>
+    <p class="hppt-step">Everyone has an assistant.</p>
+    <aside class="hppt-note">Pause. Ask who used AI for slides last week.</aside>
+  </section>
+  <section class="hppt-slide" data-title="Thank you">
+    <h1>Thank you</h1>
+    <p class="hppt-step" data-step="a">hppt.dev</p>
+    <p class="hppt-step" data-step="a">MIT licensed</p>
+  </section>
+</div>
+<script src="hppt-runtime.js"></script>
+</body>
+</html>

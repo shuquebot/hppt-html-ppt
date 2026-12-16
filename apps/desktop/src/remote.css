@@ -1,0 +1,135 @@
+/* Phone remote panel. Values come from @hppt/ui tokens; logical properties keep RTL mirroring possible. */
+
+.remote-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  max-inline-size: 360px;
+  margin-inline: auto;
+  padding: 0 var(--space-6) var(--space-6);
+  text-align: center;
+}
+
+.remote-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  width: 100%;
+  padding: var(--space-5) var(--space-8) var(--space-1);
+  background: var(--bg-elevated);
+}
+.remote-header .remote-close {
+  position: absolute;
+  top: var(--space-4);
+  inset-inline-end: calc(-1 * var(--space-2));
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--label-1);
+  background: var(--fill-1);
+}
+.remote-header .remote-close:hover { background: var(--fill-2); }
+
+.remote-title {
+  margin: 0;
+  font: var(--text-title2);
+  letter-spacing: var(--tracking-tight);
+}
+
+.remote-text {
+  margin: 0;
+  font: var(--text-callout);
+  color: var(--label-2);
+}
+
+.remote-error {
+  margin: 0;
+  font: var(--text-body);
+  color: var(--orange);
+}
+
+/* The QR code stays black on white in both themes so every camera can read it. */
+.remote-qr {
+  display: block;
+  inline-size: 200px;
+  block-size: 200px;
+  border-radius: var(--radius-md);
+  background: #fff;
+  box-shadow: var(--shadow-card);
+}
+
+.remote-code {
+  font: 600 42px/1.1 var(--font-ui);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  padding-inline-start: 0.12em; /* balances the trailing letter spacing */
+  color: var(--label-1);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.remote-phones {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font: var(--text-body-strong);
+  color: var(--label-2);
+}
+
+.remote-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: var(--radius-full);
+  background: var(--label-4);
+  transition: background var(--dur-base) var(--ease-out);
+}
+.remote-dot.on { background: var(--green); }
+
+.remote-link {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  background: var(--fill-1);
+  border-radius: var(--radius-sm);
+}
+.remote-link span { grid-column: 1 / -1; }
+.remote-url {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 13px/20px var(--font-mono);
+  text-overflow: ellipsis;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.remote-link .button { min-width: 68px; justify-content: center; color: var(--accent); }
+.remote-link:has(.remote-picker) {
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-1);
+}
+.remote-picker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  border-radius: var(--radius-xs);
+  color: var(--label-2);
+}
+.remote-picker svg { transform: rotate(90deg); }
+.remote-picker:hover { background: var(--fill-2); color: var(--label-1); }
+.remote-picker:focus-within { box-shadow: var(--focus-ring); }
+.remote-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}

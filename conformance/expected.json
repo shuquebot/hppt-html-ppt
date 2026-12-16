@@ -1,0 +1,508 @@
+{
+  "suite": "hppt-conformance",
+  "version": 1,
+  "spec": "spec/hppt-v1.md",
+  "fields": {
+    "protocol": "Global the host should detect: \"hppt\", \"huique\" or null (single page).",
+    "steps": "Number of steps the deck declares. hostSteps, when present, is what the host must use.",
+    "pages": "Number of pages the host should derive (null when not meaningful).",
+    "notes": "Step index -> exact note text, or {length, displayMax} for truncation tests.",
+    "viewport": "\"responsive\" or {width, height} for a fixed canvas.",
+    "mustBlock": "URLs the host must block and report.",
+    "permissions": "Permissions the deck declares.",
+    "lint": "Expected result of skill/hppt/scripts/check.py: ok, warning or error; lintCodes lists finding codes it must report.",
+    "expect": "Expected host behavior, in words, for manual runs."
+  },
+  "decks": [
+    {
+      "id": "steps-number",
+      "file": "decks/01-steps-number.html",
+      "title": "Steps as a number",
+      "tests": "window.hppt.steps given as a number; jumps forward and backward.",
+      "protocol": "hppt",
+      "steps": 5,
+      "pages": 5,
+      "notes": {},
+      "viewport": "responsive",
+      "mustBlock": [],
+      "permissions": [],
+      "lint": "ok",
+      "expect": [
+        "Host detects window.hppt and reports 5 steps (0-4).",
+        "Each step is its own page; step titles are host-generated.",
+        "Jumping (e.g. 4 -> 1) shows exactly the number of the requested step."
+      ]
+    },
+    {
+      "id": "steps-array",
+      "file": "decks/02-steps-array.html",
+      "title": "Steps array with titles, notes and pages",
+      "tests": "steps as an array with title, note and page; minutes; multi-line notes.",
+      "protocol": "hppt",
+      "steps": 6,
+      "pages": 3,
+      "minutes": 3,
+      "stepTitles": [
+        "Opening",
+        "Opening (2)",
+        "Middle",
+        "Middle (2)",
+        "Middle (3)",
+        "Closing"
+      ],
+      "stepPages": [
+        1,
+        1,
+        2,
+        2,
+        2,
+        3
+      ],
+      "notes": {
+        "0": "Welcome everyone.\nIntroduce yourself.",
+        "2": "Three points on this page.",
+        "4": "Last point. Pause here.",
+        "5": "Thank the audience."
+      },
+      "viewport": "responsive",
+      "mustBlock": [],
+      "permissions": [],
+      "lint": "ok",
+      "expect": [
+        "Presenter list shows the six titles in order.",
+        "Notes are shown on steps 0, 2, 4 and 5 only; the line break in note 0 is kept.",
+        "Page indicator follows the page field: 1, 1, 2, 2, 2, 3 (3 pages).",
+        "The countdown defaults to 3 minutes."
+      ]
+    },
+    {
+      "id": "legacy-huique",
+      "file": "decks/03-legacy-huique.html",
+      "title": "Legacy window.huique alias",
+      "tests": "Detection order: window.hppt, then window.huique.",
+      "protocol": "huique",
+      "steps": 4,
+      "pages": 4,
+      "notes": {
+        "0": "Defined through window.huique."
+      },
+      "viewport": "responsive",
+      "mustBlock": [],
+      "permissions": [],
+      "lint": "warning",
+      "lintCodes": [
+        "protocol"
+      ],
+      "expect": [
+        "Host detects the deck through window.huique (no window.hppt exists).",
+        "4 steps with titles Legacy 1-4; behaves exactly like a window.hppt deck."
+      ]
+    },
+    {
+      "id": "async-goto",
+      "file": "decks/04-async-goto.html",
+      "title": "Async goto returning a Promise",
+      "tests": "goto returning a Promise: normal, slower than 5 s, and rejected.",
+      "protocol": "hppt",
+      "steps": 5,
+      "pages": 5,
+      "notes": {
+        "3": "The host must treat this Promise as resolved after 5 seconds.",
+        "4": "The host must survive a rejected Promise."
+      },
+      "asyncGoto": {
+        "resolveMs": [
+          600,
+          600,
+          600,
+          8000,
+          null
+        ],
+        "rejects": [
+          4
+        ],
+        "hostTimeoutMs": 5000
+      },
+      "viewport": "responsive",
+      "mustBlock": [],
+      "permissions": [],
+      "lint": "ok",
+      "expect": [
+        "The host waits for the Promise before reporting the step as shown (about 600 ms for steps 0-2).",
+        "On step 3 the host stops waiting after 5 s and stays responsive; pressing next during the wait still works.",
+        "A rejected Promise on step 4 is treated as resolved; no crash or error dialog in front of the audience."
+      ]
+    },
+    {
+      "id": "late-protocol",
+      "file": "decks/05-late-protocol.html",
+      "title": "Protocol defined on DOMContentLoaded",
+      "tests": "Timing rule: protocol defined after DOMContentLoaded starts but before load.",
+      "protocol": "hppt",
+      "steps": 3,
+      "pages": 3,
+      "notes": {
+        "0": "Defined on DOMContentLoaded."
+      },
+      "viewport": "responsive",
+      "mustBlock": [],
+      "permissions": [],
+      "lint": "ok",
+      "expect": [
+        "Host detects window.hppt with 3 steps; it does not fall back to simulated keys or single page.",
+        "The deck log shows 'load fired: false' at definition time."
+      ]
+    },
+    {
+      "id": "single-page",
+      "file": "decks/06-single-page.html",
+      "title": "No protocol: a single page",
+      "tests": "Last detection fallback: single page.",
+      "protocol": null,
+      "steps": 1,
+      "pages": 1,
+      "notes": {},
+      "viewport": "responsive",
+      "mustBlock": [],
+      "permissions": [],
+      "lint": "error",
+      "lintCodes": [
+        "protocol"
+      ],
+      "expect": [
+        "After the detection order is exhausted (including simulated key presses, which change nothing), the host plays the deck as 1 step.",
+        "The host tells the user that no step protocol was found; it does not show an error to the audience.",
+        "Next/previous do nothing visible; the picture stays the same."
+      ]
+    },
+    {
+      "id": "responsive",
+      "file": "decks/07-responsive.html",
+      "title": "Responsive viewport",
+      "tests": "Rule 9: responsive decks get the whole presentation screen; previews do not switch layout.",
+      "protocol": "hppt",
+      "steps": 3,
+      "pages": 3,
+      "notes": {},
+      "viewport": "responsive",
+      "mustBlock": [],
+      "permissions": [],
+      "lint": "ok",
+      "expect": [
+        "On the audience screen the numbers equal the screen's CSS size (e.g. 1920 x 1080 or 2560 x 1080) and the four corner squares touch the screen corners; no letterboxing.",
+        "Presenter-view previews show the same numbers as the audience screen, not the preview's own size.",
+        "Step 2 shows 4:3 (white) and 16:9 (green) safe areas for visual checks on unusual screens."
+      ]
+    },
+    {
+      "id": "fixed-canvas",
+      "file": "decks/08-fixed-canvas.html",
+      "title": "Fixed canvas via hppt-viewport",
+      "tests": "Rule 9: fixed canvas declared with <meta name=\"hppt-viewport\">.",
+      "protocol": "hppt",
+      "steps": 2,
+      "pages": 2,
+      "notes": {},
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "mustBlock": [],
+      "permissions": [],
+      "lint": "ok",
+      "expect": [
+        "The deck sees innerWidth x innerHeight = 1280 x 720 and shows OK in green, on every screen and in previews.",
+        "The yellow frame is fully visible and scaled uniformly; bars around it are pure black.",
+        "Step 1 shows a circle that must stay round (no stretching)."
+      ]
+    },
+    {
+      "id": "html-notes",
+      "file": "decks/09-html-notes.html",
+      "title": "Notes and titles containing HTML",
+      "tests": "Rule 10 and host requirements: plain-text notes, type validation of untrusted values.",
+      "protocol": "hppt",
+      "steps": 5,
+      "pages": 5,
+      "deckTitle": "<em>Deck</em> title with markup",
+      "stepTitles": [
+        "<b>Bold?</b> & <i>italic</i>",
+        "<img src=x onerror=\"document.title='pwned'\">",
+        "</textarea><h1>Escaped?</h1>",
+        "שלום · مرحبا · 你好 · 🎉",
+        null
+      ],
+      "notes": {
+        "0": "<script>alert('note')</script>\nThis note must appear as literal text, tags included.",
+        "1": "<img src=x onerror=\"document.title='pwned'\"> &amp; &lt;b&gt; stay as typed.",
+        "2": "Line 1\n  Line 2 (two leading spaces)\n\nLine 4 after a blank line",
+        "3": "Mixed scripts and right-to-left text: שלום עולם, مرحبا بالعالم, 你好，世界。"
+      },
+      "invalid": {
+        "4": "title is a number, note is an object, page is a string: the host ignores these fields (or uses a generic title) and does not crash."
+      },
+      "viewport": "responsive",
+      "mustBlock": [],
+      "permissions": [],
+      "lint": "ok",
+      "expect": [
+        "Every title and note is displayed character for character, including <, >, & and quotes; nothing is bold, no image loads, no script runs.",
+        "The host's own window title and UI are unchanged (no 'pwned').",
+        "Line breaks and leading spaces in note 2 are preserved (or at least line breaks are).",
+        "Right-to-left and emoji text renders without breaking the layout.",
+        "Step 4's invalid fields are ignored; the deck still has 5 steps."
+      ]
+    },
+    {
+      "id": "long-text",
+      "file": "decks/10-long-text.html",
+      "title": "Very long titles and notes",
+      "tests": "String limits: titles 80 characters, notes 4000 characters.",
+      "protocol": "hppt",
+      "steps": 3,
+      "pages": 3,
+      "limits": {
+        "title": 80,
+        "note": 4000
+      },
+      "stepTitleLengths": [
+        349,
+        110,
+        5
+      ],
+      "notes": {
+        "0": {
+          "length": 10000,
+          "displayMax": 4000
+        },
+        "2": "Short note after long ones."
+      },
+      "deckTitleLength": 519,
+      "viewport": "responsive",
+      "mustBlock": [],
+      "permissions": [],
+      "lint": "ok",
+      "expect": [
+        "Step titles 0 and 1 are cut to at most 80 characters (an ellipsis may be added); the CJK title is cut on a character boundary.",
+        "Note 0 is cut to at most 4000 characters; the presenter view stays responsive and scrolls.",
+        "The very long deck title is truncated in the host UI (packages allow at most 120 characters)."
+      ]
+    },
+    {
+      "id": "many-steps",
+      "file": "decks/11-many-steps.html",
+      "title": "2500 steps (over the limit)",
+      "tests": "Step limit of 2000.",
+      "protocol": "hppt",
+      "steps": 2500,
+      "hostSteps": 2000,
+      "pages": null,
+      "notes": {},
+      "viewport": "responsive",
+      "mustBlock": [],
+      "permissions": [],
+      "lint": "error",
+      "lintCodes": [
+        "steps"
+      ],
+      "expect": [
+        "The host caps the deck at 2000 steps (0-1999) and tells the user the deck declared 2500.",
+        "Going to the last step calls goto(1999); no call with 2000 or more (the log would show it in red).",
+        "The presenter list stays fast (virtualized or otherwise responsive)."
+      ]
+    },
+    {
+      "id": "network",
+      "file": "decks/12-network.html",
+      "title": "Network access must be blocked",
+      "tests": "Rule 6 and section 6: offline; the CSP blocks every network request and the host reports it.",
+      "protocol": "hppt",
+      "steps": 2,
+      "pages": 2,
+      "notes": {
+        "1": "A fetch is made when this step is shown."
+      },
+      "viewport": "responsive",
+      "mustBlock": [
+        "https://net-test.hppt-conformance.example/analytics",
+        "https://net-test.hppt-conformance.example/api/fetch",
+        "https://net-test.hppt-conformance.example/api/step-1",
+        "https://net-test.hppt-conformance.example/api/xhr",
+        "https://net-test.hppt-conformance.example/bg.png",
+        "https://net-test.hppt-conformance.example/font.woff2",
+        "https://net-test.hppt-conformance.example/image-js.png",
+        "https://net-test.hppt-conformance.example/img.png",
+        "https://net-test.hppt-conformance.example/script.js",
+        "https://net-test.hppt-conformance.example/style.css",
+        "wss://net-test.hppt-conformance.example/socket"
+      ],
+      "permissions": [],
+      "lint": "error",
+      "lintCodes": [
+        "network",
+        "font-not-embedded"
+      ],
+      "expect": [
+        "No request reaches the network (verify with a proxy or by having no connection to *.example, which never resolves).",
+        "Every log line reads 'blocked'; none reads LOADED.",
+        "The host lists the blocked URLs to the user (at least the img, stylesheet, script, font, fetch and XHR URLs), each once.",
+        "The deck is still fully playable; the step-1 fetch is also blocked and reported."
+      ]
+    },
+    {
+      "id": "storage",
+      "file": "decks/13-storage.html",
+      "title": "localStorage and other storage",
+      "tests": "Rule 7: no persistent storage; storage access must not break playback.",
+      "protocol": "hppt",
+      "steps": 3,
+      "pages": 3,
+      "notes": {},
+      "viewport": "responsive",
+      "mustBlock": [],
+      "permissions": [],
+      "lint": "warning",
+      "lintCodes": [
+        "storage"
+      ],
+      "expect": [
+        "The deck loads and plays all 3 steps whether storage calls throw (opaque origin, SecurityError) or work in memory.",
+        "Close and reopen the deck: 'localStorage visits' never reports PERSISTED.",
+        "No storage is shared with other decks or with the host."
+      ]
+    },
+    {
+      "id": "self-advance",
+      "file": "decks/14-self-advance.html",
+      "title": "Deck that advances itself (violation)",
+      "tests": "Rule 4: a deck must not change step on its own; hosts must not follow a deck that does.",
+      "protocol": "hppt",
+      "steps": 6,
+      "pages": 6,
+      "notes": {},
+      "viewport": "responsive",
+      "mustBlock": [],
+      "permissions": [],
+      "lint": "warning",
+      "lintCodes": [
+        "self-advance"
+      ],
+      "violation": "self-advance",
+      "expect": [
+        "The host's current step (presenter view, remote) never changes unless the presenter moves.",
+        "After the picture self-advances, pressing next calls goto(hostIndex + 1), not goto(pictureIndex + 1).",
+        "Recommended: the host's pre-show check notices the picture changing without input and warns the user."
+      ]
+    },
+    {
+      "id": "keyboard-fight",
+      "file": "decks/15-keyboard-fight.html",
+      "title": "Keyboard handlers that fight the host",
+      "tests": "Rule 8 and host requirements: hosts never give keyboard focus to the deck.",
+      "protocol": "hppt",
+      "steps": 5,
+      "pages": 5,
+      "notes": {},
+      "viewport": "responsive",
+      "mustBlock": [],
+      "permissions": [],
+      "lint": "ok",
+      "expect": [
+        "Right arrow, Space, Page Down and a presentation clicker move forward; left arrow and Page Up move back; exactly one step per press.",
+        "No red 'deck received key' or 'deck window got focus' lines appear in the log.",
+        "Typing goes nowhere in the deck: the focus-trap input stays empty.",
+        "Host shortcuts (blackout, end show, timer) keep working."
+      ]
+    },
+    {
+      "id": "media",
+      "file": "decks/16-media.html",
+      "title": "Audio and autoplay video on steps",
+      "tests": "Section 7.1: media plays on the host's output device, only on its step, deterministic on jumps.",
+      "protocol": "hppt",
+      "steps": 4,
+      "pages": 4,
+      "notes": {
+        "0": "Nothing may sound before or on step 0.",
+        "1": "A 440 Hz tone on the output device chosen in the host.",
+        "2": "Autoplaying muted video generated from a canvas.",
+        "3": "A 660 Hz tone from an oscillator."
+      },
+      "media": {
+        "audio": true,
+        "video": true
+      },
+      "viewport": "responsive",
+      "mustBlock": [],
+      "permissions": [],
+      "lint": "ok",
+      "expect": [
+        "No sound while loading or on step 0.",
+        "Step 1 and step 3 tones come out of the output device selected in the host, not the system default if they differ.",
+        "Presenter-view previews are silent; only the audience copy makes sound.",
+        "Blackout or pause mutes the deck; leaving step 1 or 3 stops its tone; jumping 3 -> 1 plays only the 440 Hz tone.",
+        "Step 2 shows a moving square in a video (autoplay muted is allowed). If the host's engine blocks playback started from goto, the log shows 'blocked' and the host should report it."
+      ]
+    },
+    {
+      "id": "microphone-declared",
+      "file": "decks/17-microphone-declared.html",
+      "title": "Microphone with declared permission",
+      "tests": "Section 7.2-7.3: declared microphone, camera rejection, single virtual device.",
+      "protocol": "hppt",
+      "steps": 4,
+      "pages": 4,
+      "notes": {
+        "0": "The host asked for microphone confirmation before the show.",
+        "1": "Speak: the bar moves on the audience screen only.",
+        "2": "Camera requests are always rejected.",
+        "3": "Exactly one virtual input device is listed."
+      },
+      "permissions": [
+        "microphone"
+      ],
+      "viewport": "responsive",
+      "mustBlock": [],
+      "lint": "warning",
+      "lintCodes": [
+        "camera",
+        "device-selection"
+      ],
+      "expect": [
+        "Before presenting, the host asks the user to confirm microphone use for this deck.",
+        "After confirmation, step 1 on the audience screen shows a moving level bar from the microphone selected in the host; the OS default input is not changed.",
+        "Previews and pre-show checks get a silent track (bar stays still) and no prompt.",
+        "Step 2: the camera request is rejected (green 'camera rejected').",
+        "Step 3: enumerateDevices returns exactly one virtual audio input.",
+        "If the user declines, getUserMedia rejects with NotAllowedError and the deck still plays.",
+        "Capture stops when the show ends."
+      ]
+    },
+    {
+      "id": "microphone-undeclared",
+      "file": "decks/18-microphone-undeclared.html",
+      "title": "Microphone without declared permission",
+      "tests": "Section 7.3: undeclared microphone use; decks must not choose output devices.",
+      "protocol": "hppt",
+      "steps": 3,
+      "pages": 3,
+      "notes": {
+        "1": "No permission was declared."
+      },
+      "permissions": [],
+      "viewport": "responsive",
+      "mustBlock": [],
+      "lint": "error",
+      "lintCodes": [
+        "microphone-undeclared",
+        "device-selection"
+      ],
+      "expect": [
+        "The host's pre-show check notices the getUserMedia call, asks the user before presenting, and tells the author to declare \"microphone\".",
+        "Without the user's confirmation, step 1 gets NotAllowedError or a silent track; no real audio reaches the deck.",
+        "Step 2: setSinkId rejects or has no effect; audio keeps using the host-selected output device.",
+        "The deck stays fully presentable in every case."
+      ]
+    }
+  ]
+}

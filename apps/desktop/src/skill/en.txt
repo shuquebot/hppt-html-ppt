@@ -1,0 +1,20 @@
+## Delivery
+
+Deliver one offline HTML file with inline styles, scripts and media. Preserve the source language, facts and design. Avoid CDNs, remote fonts, APIs and persistent storage. Identify missing assets.
+
+## Navigation and builds
+
+1. List the state after each Next action. For example, a title, the first point, the second point and the next slide have indices 0, 1, 2, 3 and pages 1, 1, 1, 2. Previous undoes the latest reveal before going to the preceding page’s final step.
+2. Define window.hppt before load with version 1 and a steps array of 1 to 2000 entries. Give each step a one-based page, title (80 characters max) and plain-text speaker note (4000 characters max). Show step 0 initially. Implement zero-based goto(index) so any jump, reversal or repeated call produces the same target state. HPPT uses this interface for keyboard, clicker and phone commands.
+3. When opened directly, advance with Right, Down, Space or PageDown, go back with Left, Up or PageUp, and jump to the ends with Home and End. Route every action through goto. Clamp indices and avoid duplicate handlers. Timers, animation completion and media ending must never advance the step.
+4. Animate only adjacent forward moves, ideally under 600 ms. On reversal, jumps or rapid input, cancel stale animations and pending callbacks and render the target state immediately. Redraw charts and canvases by index. If needed, goto may return a Promise that resolves after the transition.
+5. Start media only on its intended step. Pause and reset it appropriately on exit. Leave device selection to HPPT. If microphone input is required, declare permissions: ['microphone'], request audio only and support denial.
+6. Test forward and backward navigation, jumps, repeated goto, rapid input, notes, media cleanup, offline use and different aspect ratios. Deliver the complete HTML with page count, step count and any unverified items.
+
+## Reference implementation
+
+Prefer the runtime below for new decks. Existing complex interactions can implement the same contract directly. Keep one navigation system.
+
+Use section.hppt-slide per page with data-title. Mark reveals with hppt-step, sharing data-step for simultaneous reveals. Put speaker notes in aside.hppt-note. Use full-screen slides, hidden except for .hppt-active. Hide .hppt-step with opacity until .hppt-shown. Hide .hppt-note and disable transitions under .hppt-jump. Drive custom animation from detail.index, detail.page and detail.from on hppt:step.
+
+When using this approach, inline the following script unchanged at the end of body.

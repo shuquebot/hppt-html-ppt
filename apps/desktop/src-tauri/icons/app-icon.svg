@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Master app icon: the HPPT mascot from the site, on an ink tile.
+       Regenerate platform icons with: npx tauri icon src-tauri/icons/app-icon.svg -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2c31"/>
+      <stop offset="1" stop-color="#16171a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.45" r="0.5">
+      <stop offset="0" stop-color="#ffca29" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ffca29" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- 824px tile inside the 1024 canvas, per the macOS icon grid -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#tile)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#glow)"/>
+  <rect x="100.5" y="100.5" width="823" height="823" rx="184.5" fill="none" stroke="#ffffff" stroke-opacity="0.1"/>
+  <g transform="translate(196.3 184.0) scale(4.1)">
+    <g transform="translate(0.0 1.0) scale(1.3333333333333333)"><path fill="none" d="M54 79Q37 112 17 97M72 80Q92 84 91 103" stroke="#fff8e7" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><path fill="#fff8e7" d="M19 95C14 89 11 89 9 93C6 99 2 112 8 112C13 112 20 103 19 95Z" stroke="#fff8e7" stroke-width="11" stroke-linejoin="round"/><path fill="#fff8e7" d="M87 105C89 100 102 92 108 96C113 101 98 112 93 114Q89 114 87 105Z" stroke="#fff8e7" stroke-width="11" stroke-linejoin="round"/><path fill="none" d="M14 40H28M8 53H21" stroke="#fff8e7" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><path fill="#fff8e7" d="M16 78C33 65 39 41 42 19Q43 14 49 13L91 8L112 27C109 49 104 69 91 80Q87 84 80 84Q57 79 21 85Q11 86 16 78Z" stroke="#fff8e7" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><path fill="#fff8e7" d="M91 8Q92 21 85 32Q100 26 112 27Z" stroke="#fff8e7" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><g fill="#fff8e7" transform="rotate(10 77 53)"><ellipse cx="68" cy="53" rx="4.4" ry="8.4"/><ellipse cx="86" cy="49" rx="4.4" ry="8.4"/></g></g>
+    <g transform="translate(0.0 1.0) scale(1.3333333333333333)"><path fill="none" d="M54 79Q37 112 17 97M72 80Q92 84 91 103" stroke="#16171a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path fill="#16171a" d="M19 95C14 89 11 89 9 93C6 99 2 112 8 112C13 112 20 103 19 95Z" stroke="#16171a" stroke-width="2" stroke-linejoin="round"/><path fill="#16171a" d="M87 105C89 100 102 92 108 96C113 101 98 112 93 114Q89 114 87 105Z" stroke="#16171a" stroke-width="2" stroke-linejoin="round"/><path fill="none" d="M14 40H28M8 53H21" stroke="#16171a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path fill="#ffca29" d="M16 78C33 65 39 41 42 19Q43 14 49 13L91 8L112 27C109 49 104 69 91 80Q87 84 80 84Q57 79 21 85Q11 86 16 78Z" stroke="#16171a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path fill="#ffca29" d="M91 8Q92 21 85 32Q100 26 112 27Z" stroke="#16171a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><g fill="#16171a" transform="rotate(10 77 53)"><ellipse cx="68" cy="53" rx="4.4" ry="8.4"/><ellipse cx="86" cy="49" rx="4.4" ry="8.4"/></g></g>
+  </g>
+</svg>

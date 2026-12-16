@@ -1,0 +1,128 @@
+<!doctype html>
+<!-- HPPT conformance deck media. See conformance/README.md. MIT. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audio and autoplay video on steps</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #101114; color: #eeece6; }
+  body { box-sizing: border-box; display: grid; grid-template-rows: auto 1fr auto; gap: 2vh;
+    padding: max(3vh, 16px) max(4vw, 16px);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial,
+      "PingFang SC", "Hiragino Sans", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .id { font: 600 clamp(11px, 1.3vw, 18px)/1 ui-monospace, Menlo, Consolas, monospace;
+    letter-spacing: .06em; text-transform: uppercase; color: #f2b54a; }
+  h1 { font-size: clamp(22px, 3.4vw, 54px); line-height: 1.1; margin: .35em 0 .3em; letter-spacing: -0.01em; }
+  .expect { margin: 0; max-width: 72ch; color: rgba(238, 236, 230, .68); font-size: clamp(13px, 1.25vw, 19px); }
+  main { display: grid; place-items: center; text-align: center; min-height: 0; }
+  #step { font: 700 clamp(48px, 16vmin, 240px)/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  #sub { color: rgba(238, 236, 230, .68); font-size: clamp(14px, 1.6vw, 24px); margin-top: 1vh; }
+  #log { list-style: none; margin: 0; padding: 0; max-height: 22vh; overflow: hidden;
+    font: clamp(11px, 1vw, 14px)/1.5 ui-monospace, Menlo, Consolas, monospace; color: rgba(238, 236, 230, .6); }
+  .ok { color: #7fd18b; } .bad { color: #ff8a7a; }
+</style>
+</head>
+<body>
+<header>
+  <div class="id">HPPT conformance · media</div>
+  <h1>Audio and autoplay video on steps</h1>
+  <p class="expect">Silent on step 0. Step 1 plays a tone from an &lt;audio&gt; element, step 2 shows an autoplaying muted video, step 3 plays a Web Audio tone. Leaving a step stops its media.</p>
+</header>
+<main><div><div id="step">0</div><div id="sub"></div><audio id="audio" loop preload="auto"></audio><video id="video" autoplay muted loop playsinline width="320" height="180" style="visibility:hidden;margin-top:2vh"></video></div></main>
+<ul id="log"></ul>
+<script>
+// Conformance helper (identical in every deck): shows the step and keeps a short log.
+var T = {
+  show: function (i, total, sub) {
+    document.getElementById('step').textContent = String(i)
+    document.getElementById('sub').textContent = (total ? 'step ' + i + ' of 0–' + (total - 1) : 'step ' + i) + (sub ? ' · ' + sub : '')
+  },
+  log: function (msg, cls) {
+    var li = document.createElement('li')
+    li.textContent = new Date().toISOString().slice(11, 23) + '  ' + msg
+    if (cls) li.className = cls
+    var log = document.getElementById('log')
+    log.insertBefore(li, log.firstChild)
+    while (log.children.length > 12) log.removeChild(log.lastChild)
+  },
+  // Keyboard navigation for direct viewing in a browser (spec section 2.2 rule 8).
+  keys: function (move) {
+    addEventListener('keydown', function (e) {
+      var d = { ArrowRight: 1, ArrowDown: 1, ' ': 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key]
+      if (d) { e.preventDefault(); move(d) }
+    })
+  }
+}
+</script>
+<script>
+var N = 4
+
+var current = 0
+// Build a 1-second 440 Hz WAV in memory (no files, no network).
+function toneWav() {
+  var rate = 8000, n = rate, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf)
+  function s(o, str) { for (var k = 0; k < str.length; k++) v.setUint8(o + k, str.charCodeAt(k)) }
+  s(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true)
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true)
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, n * 2, true)
+  for (var k = 0; k < n; k++) v.setInt16(44 + k * 2, Math.sin(2 * Math.PI * 440 * k / rate) * 8000, true)
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }))
+}
+var audio = document.getElementById('audio')
+audio.src = toneWav()
+var video = document.getElementById('video')
+var canvas = document.createElement('canvas')
+canvas.width = 320; canvas.height = 180
+var g = canvas.getContext('2d')
+;(function paint(t) {
+  // Looping background animation: allowed, it never changes the step.
+  g.fillStyle = '#101114'; g.fillRect(0, 0, 320, 180)
+  g.fillStyle = '#f2b54a'; g.fillRect(((t || 0) / 8) % 340 - 20, 70, 40, 40)
+  requestAnimationFrame(paint)
+})()
+var ctx = null, osc = null
+function stopAll() {
+  audio.pause(); audio.currentTime = 0
+  video.pause(); video.style.visibility = 'hidden'
+  if (osc) { osc.stop(); osc = null }
+}
+function goto(i) {
+  i = Math.max(0, Math.min(N - 1, Math.floor(Number(i) || 0)))
+  current = i
+  stopAll()
+  T.show(i, N, ['silent', '<audio> tone (loops)', 'autoplay muted video', 'Web Audio tone'][i])
+  if (i === 1) {
+    audio.play().then(function () { T.log('<audio> playing', 'ok') }, function (e) { T.log('<audio> blocked: ' + e.name, 'bad') })
+  }
+  if (i === 2) {
+    if (!video.srcObject && canvas.captureStream) video.srcObject = canvas.captureStream(30)
+    video.style.visibility = 'visible'
+    video.play().then(function () { T.log('video playing', 'ok') }, function (e) { T.log('video blocked: ' + e.name, 'bad') })
+  }
+  if (i === 3) {
+    try {
+      ctx = ctx || new AudioContext()
+      ctx.resume()
+      osc = ctx.createOscillator(); osc.frequency.value = 660
+      var gain = ctx.createGain(); gain.gain.value = 0.08
+      osc.connect(gain).connect(ctx.destination); osc.start()
+      T.log('Web Audio tone, context ' + ctx.state)
+    } catch (e) { T.log('Web Audio failed: ' + e.name, 'bad') }
+  }
+}
+window.hppt = {
+  version: 1,
+  steps: [
+    { title: 'Silent', note: 'Nothing may sound before or on step 0.' },
+    { title: 'Audio element', note: 'A 440 Hz tone on the output device chosen in the host.' },
+    { title: 'Video', note: 'Autoplaying muted video generated from a canvas.' },
+    { title: 'Web Audio', note: 'A 660 Hz tone from an oscillator.' }
+  ],
+  goto: goto
+}
+T.keys(function (d) { goto(current + d) })
+goto(0)
+</script>
+</body>
+</html>

@@ -1,0 +1,719 @@
+<!doctype html>
+<!--
+  HPPT phone remote. Served by the desktop player on the local network (src/remote.rs).
+  Self-contained: no external requests. Values mirror packages/ui/src/tokens.css (dark theme).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>HPPT</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cpath fill='%23ffca29' stroke='%2316171a' stroke-width='6' stroke-linejoin='round' d='M16 78C33 65 39 41 42 19Q43 14 49 13L91 8L112 27C109 49 104 69 91 80Q87 84 80 84Q57 79 21 85Q11 86 16 78Z'/%3E%3Cg fill='%2316171a' transform='rotate(10 77 53)'%3E%3Cellipse cx='68' cy='53' rx='5' ry='9'/%3E%3Cellipse cx='86' cy='49' rx='5' ry='9'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+  :root {
+    --font-ui: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial,
+      "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+    --bg: #000;
+    --surface: #1c1c1e;
+    --label-1: rgb(255 255 255 / 0.92);
+    --label-2: rgb(255 255 255 / 0.6);
+    --label-3: rgb(255 255 255 / 0.4);
+    --fill-1: rgb(255 255 255 / 0.06);
+    --fill-2: rgb(255 255 255 / 0.1);
+    --fill-3: rgb(255 255 255 / 0.14);
+    --accent: #3d8bff;
+    --accent-press: #5c9dff;
+    --on-accent: #fff;
+    --orange: #ff9f45;
+    --focus-ring: 0 0 0 3px rgb(61 139 255 / 0.45);
+    --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px;
+    --space-6: 24px; --space-7: 32px; --space-8: 40px; --space-9: 56px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --touch: 44px;
+    --dur-fast: 120ms;
+    --dur-base: 200ms;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --tracking: -0.01em;
+  }
+  :lang(zh) { --tracking: 0; }
+  @media (prefers-reduced-motion: reduce) { :root { --dur-fast: 1ms; --dur-base: 1ms; } }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; overscroll-behavior-y: none; }
+  body {
+    background: var(--bg);
+    color: var(--label-1);
+    font: 400 17px/22px var(--font-ui);
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  [hidden] { display: none !important; }
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  button {
+    font: inherit;
+    color: inherit;
+    border: 0;
+    margin: 0;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out),
+      opacity var(--dur-base) var(--ease-out);
+  }
+  button:focus-visible, input:focus-visible, .notes:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+  button:disabled { opacity: 0.4; cursor: default; }
+
+  .screen {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: var(--space-4) var(--space-5) var(--space-5);
+  }
+
+  /* ---------- Pairing and messages ---------- */
+
+  .center {
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    gap: var(--space-4);
+    padding-inline: var(--space-7);
+  }
+  .center h1 { margin: 0; font: 600 28px/34px var(--font-ui); letter-spacing: var(--tracking); }
+  .center p { margin: 0; max-inline-size: 30ch; color: var(--label-2); }
+  .code {
+    inline-size: 100%;
+    max-inline-size: 260px;
+    block-size: 72px;
+    margin-block-start: var(--space-4);
+    padding: 0;
+    padding-inline-start: 0.4em; /* balances the trailing letter spacing */
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--fill-2);
+    color: var(--label-1);
+    caret-color: var(--accent);
+    font: 600 40px/48px var(--font-ui);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.4em;
+    text-align: center;
+  }
+  .code::placeholder { color: var(--label-3); }
+  .status { min-block-size: 44px; color: var(--label-2); }
+  .status.warn { color: var(--orange); }
+  .primary {
+    inline-size: 100%;
+    max-inline-size: 260px;
+    min-block-size: 50px;
+    border-radius: var(--radius-md);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+  }
+  .primary:active:not(:disabled) { background: var(--accent-press); transform: scale(0.98); }
+
+  /* ---------- Remote ---------- */
+
+  .remote { block-size: 100vh; block-size: 100dvh; min-height: 0; gap: var(--space-3); }
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-block-size: var(--touch);
+  }
+  .count { font-weight: 600; font-size: 22px; line-height: 28px; letter-spacing: var(--tracking); }
+  .page { color: var(--label-2); font-size: 15px; }
+  .conn { flex: 1; text-align: center; color: var(--orange); font-size: 15px; }
+  .clock { color: var(--label-2); font-size: 22px; line-height: 28px; }
+  .deck-title {
+    margin: 0;
+    color: var(--label-2);
+    font-size: 15px;
+    line-height: 20px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .notes {
+    flex: 1 1 0;
+    min-block-size: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    padding: var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    font-size: 19px;
+    line-height: 28px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .notes.empty { color: var(--label-3); }
+  .up-next {
+    margin: 0;
+    display: flex;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .up-next .label { flex: none; color: var(--label-2); }
+  .up-next .value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row { display: flex; gap: var(--space-4); }
+  .row button, .black, .language {
+    min-block-size: var(--touch);
+    padding-inline: var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--fill-2);
+    font-weight: 600;
+  }
+  .row button { flex: 1; min-block-size: var(--space-9); }
+  .row .next { background: var(--accent); color: var(--on-accent); }
+  .row button:active:not(:disabled), .black:active:not(:disabled) { background: var(--fill-3); transform: scale(0.98); }
+  .row .next:active:not(:disabled) { background: var(--accent-press); }
+  .black[aria-pressed="true"] { background: var(--label-1); color: var(--bg); }
+  .black { flex: none; margin-inline-start: auto; font-size: 15px; }
+  .up-next { align-items: center; }
+  .language { background: transparent; color: var(--label-2); font-size: 15px; }
+  .bar .language { padding-inline: var(--space-1); }
+  .bar { flex-wrap: wrap; row-gap: 0; }
+  .conn:empty { min-width: 0; }
+  .remote { block-size: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  @media (max-height: 480px) {
+    .remote { gap: var(--space-2); padding-block: var(--space-2); }
+    .row button { min-block-size: var(--touch); }
+    .notes { padding: var(--space-2) var(--space-3); }
+    .deck-title { display: none; }
+  }
+</style>
+</head>
+<body>
+<main id="pair" class="screen center" hidden>
+  <h1 data-t="pairTitle"></h1>
+  <p data-t="pairBody"></p>
+  <input id="code" class="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4"
+         autocomplete="one-time-code" enterkeyhint="go" placeholder="····">
+  <p id="pair-status" class="status" role="status" aria-live="polite"></p>
+  <button id="pair-go" class="primary" type="button" data-t="connect"></button>
+  <button type="button" class="language" data-t="switchLanguage"></button>
+</main>
+
+<main id="remote" class="screen remote" hidden>
+  <header class="bar">
+    <span class="count tabular" id="count" aria-live="polite">– / –</span>
+    <span class="page tabular" id="page"></span>
+    <span class="conn" id="conn" role="status" aria-live="polite"></span>
+    <span class="clock tabular" id="clock" data-t-label="elapsed">00:00</span>
+    <button type="button" class="language" data-t="switchLanguage"></button>
+  </header>
+  <p class="deck-title" id="title"></p>
+  <div class="notes" id="notes" tabindex="0" role="region" data-t-label="notes"></div>
+  <div class="up-next">
+    <span class="label" data-t="upNext"></span>
+    <span class="value" id="next-title"></span>
+    <button id="black" class="black" type="button" aria-pressed="false" data-t="black"></button>
+  </div>
+  <div class="row">
+    <button id="prev" type="button" data-t="previous"></button>
+    <button id="next" class="next" type="button" data-t="next"></button>
+  </div>
+</main>
+
+<main id="message" class="screen center" hidden>
+  <h1 id="message-title"></h1>
+  <p id="message-body"></p>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- Strings ----------
+
+  const STRINGS = {
+    en: {
+      pairTitle: 'Enter the code',
+      pairBody: 'Type the 4-digit code shown on the computer.',
+      connect: 'Connect',
+      connecting: 'Connecting…',
+      badCode: (left) => left === 1 ? 'That code didn’t match. 1 try left.' : `That code didn’t match. ${left} tries left.`,
+      enterAgain: 'Enter the code shown on the computer to connect again.',
+      unreachable: 'Can’t reach the computer. Make sure this phone is on the same Wi‑Fi network.',
+      full: 'Three phones are already connected. Disconnect one, then try again.',
+      busy: 'The computer is busy. Try again in a moment.',
+      reconnecting: 'Reconnecting…',
+      notes: 'Notes',
+      noNotes: 'No notes for this step.',
+      upNext: 'Up next',
+      lastStep: 'End of deck',
+      next: 'Next',
+      previous: 'Previous',
+      black: 'Black screen',
+      restore: 'Restore',
+      switchLanguage: '中文',
+      elapsed: 'Elapsed time',
+      counter: (a, b) => `${a} / ${b}`,
+      page: (p, n) => `Page ${p} of ${n}`,
+      expiredTitle: 'This link has expired',
+      expiredBody: 'Scan the new QR code on the computer.',
+      endedTitle: 'Remote ended',
+      endedBody: 'The presenter turned off the phone remote. Scan the QR code again to reconnect.',
+    },
+    'zh-CN': {
+      pairTitle: '输入配对码',
+      pairBody: '输入电脑上显示的 4 位数字。',
+      connect: '连接',
+      connecting: '正在连接…',
+      badCode: (left) => `配对码不正确，还可以再试 ${left} 次。`,
+      enterAgain: '请输入电脑上显示的配对码以重新连接。',
+      unreachable: '无法连接到电脑。请确认手机与电脑在同一 Wi‑Fi 网络。',
+      full: '已有 3 部手机连接。请先断开一部，再重试。',
+      busy: '电脑暂时繁忙，请稍后重试。',
+      reconnecting: '正在重新连接…',
+      notes: '备注',
+      noNotes: '此步没有备注。',
+      upNext: '接下来',
+      lastStep: '已是最后一步',
+      next: '下一步',
+      previous: '上一步',
+      black: '黑屏',
+      restore: '恢复画面',
+      switchLanguage: 'English',
+      elapsed: '已用时间',
+      counter: (a, b) => `${a} / ${b}`,
+      page: (p, n) => `第 ${p} 页，共 ${n} 页`,
+      expiredTitle: '此链接已失效',
+      expiredBody: '请扫描电脑上新的二维码。',
+      endedTitle: '遥控已结束',
+      endedBody: '演讲者已关闭手机遥控。如需继续，请重新扫描二维码。',
+    },
+  };
+
+  function pickLanguage() {
+    for (const tag of navigator.languages || [navigator.language || 'en']) {
+      const t = String(tag).toLowerCase();
+      if (t === 'zh' || t.startsWith('zh-cn') || t.startsWith('zh-sg') || t.startsWith('zh-hans')) return 'zh-CN';
+      if (t.startsWith('en')) return 'en';
+    }
+    return 'en';
+  }
+
+  const LANGUAGE_KEY = 'hppt.remote.language';
+  let lang = sessionStorage.getItem(LANGUAGE_KEY) || pickLanguage();
+  let S;
+  function translate() {
+    S = STRINGS[lang];
+    document.documentElement.lang = lang;
+    for (const el of document.querySelectorAll('[data-t]')) el.textContent = S[el.dataset.t];
+    for (const el of document.querySelectorAll('[data-t-label]')) el.setAttribute('aria-label', S[el.dataset.tLabel]);
+    document.getElementById('code').setAttribute('aria-label', S.pairTitle);
+  }
+  translate();
+  for (const button of document.querySelectorAll('.language')) {
+    button.addEventListener('click', () => {
+      lang = lang === 'en' ? 'zh-CN' : 'en';
+      sessionStorage.setItem(LANGUAGE_KEY, lang);
+      translate();
+      if (!screens.remote.hidden) render();
+      else setPairStatus(pendingCode ? S.connecting : '', false);
+    });
+  }
+
+  // ---------- Elements and state ----------
+
+  const $ = (id) => document.getElementById(id);
+  const screens = { pair: $('pair'), remote: $('remote'), message: $('message') };
+  const codeInput = $('code');
+  const pairStatus = $('pair-status');
+  const pairGo = $('pair-go');
+
+  const token = (location.pathname.split('/').filter(Boolean)[1] || '').replace(/[^0-9a-f]/gi, '');
+  const SECRET_KEY = 'hppt.remote.secret';
+  const SEQ_KEY = 'hppt.remote.seq';
+  const PING_MS = 5000;
+  const DEAD_MS = 12000;
+  const SETTLE_MS = 1500;
+
+  let ws = null;
+  let secret = sessionStorage.getItem(SECRET_KEY);
+  let seq = Number(sessionStorage.getItem(SEQ_KEY)) || 0;
+  let paired = false;
+  let ended = false;
+  let pendingCode = null;
+  let attempt = 0;
+  let retryTimer = 0;
+  let pingTimer = 0;
+  let settleTimer = 0;
+  let lastIn = 0;
+  let state = null;
+  let receivedAt = 0;
+  // The step the host will be at once our last command lands; sent as `from`.
+  let expected = null;
+  let blank = 'none';
+
+  function show(name) {
+    for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
+  }
+
+  function showMessage(title, body) {
+    $('message-title').textContent = title;
+    $('message-body').textContent = body;
+    show('message');
+  }
+
+  function setPairStatus(text, warn) {
+    pairStatus.textContent = text || '';
+    pairStatus.classList.toggle('warn', !!warn);
+  }
+
+  function forget() {
+    secret = null;
+    paired = false;
+    sessionStorage.removeItem(SECRET_KEY);
+  }
+
+  // ---------- Connection ----------
+
+  function send(message) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(message));
+      return true;
+    }
+    return false;
+  }
+
+  function connect() {
+    clearTimeout(retryTimer);
+    if (ended || ws) return;
+    const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+    const socket = new WebSocket(`${scheme}://${location.host}/ws/${token}`);
+    ws = socket;
+    socket.onopen = () => {
+      lastIn = Date.now();
+      if (secret) send({ type: 'hello', secret });
+      else if (pendingCode) send({ type: 'pair', code: pendingCode });
+      clearInterval(pingTimer);
+      pingTimer = setInterval(heartbeat, PING_MS);
+    };
+    socket.onmessage = (event) => {
+      lastIn = Date.now();
+      let message;
+      try {
+        message = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+      if (message && typeof message === 'object') receive(message);
+    };
+    socket.onclose = () => drop(socket);
+    socket.onerror = () => {};
+  }
+
+  function heartbeat() {
+    if (!ws) return;
+    if (Date.now() - lastIn > DEAD_MS) {
+      // The network went away without closing the socket; give up on it now.
+      const dead = ws;
+      try { dead.close(); } catch {}
+      drop(dead);
+      return;
+    }
+    send({ type: 'ping' });
+  }
+
+  function drop(socket) {
+    if (ws !== socket) return;
+    ws = null;
+    clearInterval(pingTimer);
+    if (ended) return;
+    if (secret) {
+      paired = false;
+      render();
+      // Back off from 0.5 s up to 10 s, with jitter so phones do not retry in lockstep.
+      const delay = Math.min(10000, 500 * 2 ** attempt) * (0.8 + Math.random() * 0.4);
+      attempt = Math.min(attempt + 1, 6);
+      retryTimer = setTimeout(connect, delay);
+    } else if (pendingCode) {
+      pendingCode = null;
+      pairGo.disabled = false;
+      setPairStatus(S.unreachable, true);
+    }
+  }
+
+  function receive(m) {
+    switch (m.type) {
+      case 'paired':
+        if (typeof m.secret !== 'string') return;
+        secret = m.secret;
+        sessionStorage.setItem(SECRET_KEY, secret);
+        paired = true;
+        attempt = 0;
+        pendingCode = null;
+        codeInput.value = '';
+        show('remote');
+        keepAwake();
+        render();
+        break;
+      case 'state':
+        state = {
+          title: String(m.title || ''),
+          step: Math.max(0, Number(m.step) || 0),
+          total: Math.max(0, Number(m.total) || 0),
+          page: Math.max(0, Number(m.page) || 0),
+          pages: Math.max(0, Number(m.pages) || 0),
+          note: String(m.note || ''),
+          nextTitle: String(m.nextTitle || ''),
+          elapsedMs: Math.max(0, Number(m.elapsedMs) || 0),
+          paused: m.paused === true,
+          blank: m.blank === 'black' || m.blank === 'white' ? m.blank : 'none',
+        };
+        receivedAt = Date.now();
+        expected = state.step;
+        blank = state.blank;
+        clearTimeout(settleTimer);
+        render();
+        break;
+      case 'bye':
+        ended = true;
+        forget();
+        releaseAwake();
+        showMessage(S.endedTitle, S.endedBody);
+        break;
+      case 'error':
+        onError(m);
+        break;
+    }
+  }
+
+  function onError(m) {
+    switch (m.code) {
+      case 'bad_code':
+        pendingCode = null;
+        pairGo.disabled = false;
+        codeInput.value = '';
+        codeInput.focus();
+        setPairStatus(S.badCode(Number(m.left) || 0), true);
+        break;
+      case 'full':
+        pendingCode = null;
+        pairGo.disabled = false;
+        setPairStatus(S.full, true);
+        break;
+      case 'busy':
+        pendingCode = null;
+        pairGo.disabled = false;
+        setPairStatus(S.busy, true);
+        break;
+      case 'link_expired':
+        ended = true;
+        forget();
+        releaseAwake();
+        showMessage(S.expiredTitle, S.expiredBody);
+        break;
+      case 'unknown_session':
+      case 'not_paired':
+        forget();
+        show('pair');
+        setPairStatus(S.enterAgain, false);
+        break;
+    }
+  }
+
+  // ---------- Pairing ----------
+
+  function submitCode() {
+    const code = codeInput.value.replace(/\D/g, '').slice(0, 4);
+    if (code.length !== 4 || pendingCode) return;
+    pendingCode = code;
+    pairGo.disabled = true;
+    setPairStatus(S.connecting, false);
+    if (!send({ type: 'pair', code })) connect();
+  }
+
+  codeInput.addEventListener('input', () => {
+    const digits = codeInput.value.replace(/\D/g, '').slice(0, 4);
+    if (digits !== codeInput.value) codeInput.value = digits;
+    if (digits.length === 4) submitCode();
+  });
+  codeInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') submitCode();
+  });
+  pairGo.addEventListener('click', submitCode);
+
+  // ---------- Remote ----------
+
+  function haptic() {
+    if (navigator.vibrate) {
+      try { navigator.vibrate(10); } catch {}
+    }
+  }
+
+  function command(op, extra) {
+    if (!paired) return;
+    seq += 1;
+    sessionStorage.setItem(SEQ_KEY, String(seq));
+    const from = expected ?? (state ? state.step : 0);
+    if (!send(Object.assign({ op, from, seq }, extra))) return;
+    haptic();
+    // Track where the host will be, using the same rules as the host, so quick repeated
+    // taps each count once. A published state always corrects this.
+    if ((op === 'next' || op === 'prev') && state) {
+      if (blank !== 'none') blank = 'none';
+      else expected = op === 'next' ? Math.min(from + 1, Math.max(0, state.total - 1)) : Math.max(0, from - 1);
+    }
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => {
+      if (state) {
+        expected = state.step;
+        blank = state.blank;
+        render();
+      }
+    }, SETTLE_MS);
+    render();
+  }
+
+  $('next').addEventListener('click', () => command('next'));
+  $('prev').addEventListener('click', () => command('prev'));
+  $('black').addEventListener('click', () => command('black'));
+
+  // Decide who owns the entire gesture at touchstart. Scrollable notes keep
+  // their native scrolling, even at the ends. Controls only respond to taps.
+  let stroke = null;
+  let lastSwipe = -Infinity;
+  function cancelStroke() {
+    stroke = null;
+  }
+  document.addEventListener('touchstart', (e) => {
+    cancelStroke();
+    if (!screens.remote.contains(e.target) || e.target.closest('button') ||
+        e.touches.length !== 1 || !paired || !state || performance.now() - lastSwipe < 400) return;
+    const notes = e.target.closest('#notes');
+    if (notes && notes.scrollHeight > notes.clientHeight) return;
+    const finger = e.touches[0];
+    stroke = { x: finger.clientX, y: finger.clientY, id: finger.identifier, state,
+      threshold: Math.max(64, Math.min(88, innerHeight * 0.10)) };
+  }, { passive: true });
+  screens.remote.addEventListener('touchmove', (e) => {
+    // Suppress pull-to-refresh on a downward slide gesture.
+    if (stroke && e.cancelable) e.preventDefault();
+  }, { passive: false });
+  screens.remote.addEventListener('touchend', (e) => {
+    const start = stroke;
+    cancelStroke();
+    const finger = e.changedTouches[0];
+    if (!start || !finger || start.id !== finger.identifier || e.touches.length ||
+        !paired || start.state !== state) return;
+    const dy = finger.clientY - start.y;
+    const dx = finger.clientX - start.x;
+    const op = dy > 0 ? 'next' : 'prev';
+    if (Math.abs(dy) < start.threshold || Math.abs(dy) < 2 * Math.abs(dx) || $(op).disabled) return;
+    lastSwipe = performance.now();
+    command(op);
+  }, { passive: true });
+  screens.remote.addEventListener('touchcancel', cancelStroke);
+  document.addEventListener('visibilitychange', cancelStroke);
+
+  function clock(ms) {
+    const s = Math.floor(ms / 1000);
+    const h = Math.floor(s / 3600);
+    const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+  }
+
+  function tick() {
+    if (!state) return;
+    $('clock').textContent = clock(state.elapsedMs + (state.paused ? 0 : Date.now() - receivedAt));
+  }
+
+  function render() {
+    screens.remote.classList.toggle('offline', !paired);
+    $('conn').textContent = paired ? '' : S.reconnecting;
+    if (!state) {
+      $('next').disabled = $('prev').disabled = $('black').disabled = !paired;
+      return;
+    }
+    const total = state.total;
+    $('count').textContent = total ? S.counter(state.step + 1, total) : '– / –';
+    $('page').textContent = state.pages > 1 && state.pages !== total ? S.page(state.page, state.pages) : '';
+    $('title').textContent = state.title;
+    const notes = $('notes');
+    notes.textContent = state.note || S.noNotes;
+    notes.classList.toggle('empty', !state.note);
+    if (notes.dataset.step !== String(state.step) || notes.dataset.deck !== state.title) {
+      notes.dataset.deck = state.title;
+      notes.dataset.step = String(state.step);
+      notes.scrollTop = 0;
+    }
+    const at = expected ?? state.step;
+    const last = total > 0 && at >= total - 1;
+    $('next-title').textContent = last ? S.lastStep : state.nextTitle;
+    $('next').disabled = !paired || (last && blank === 'none');
+    $('prev').disabled = !paired || (at <= 0 && blank === 'none');
+    $('black').disabled = !paired;
+    $('black').textContent = state.blank === 'black' ? S.restore : S.black;
+    $('black').setAttribute('aria-pressed', String(state.blank === 'black'));
+    tick();
+  }
+
+  setInterval(tick, 1000);
+
+  // ---------- Screen wake lock (only available on secure origins) ----------
+
+  let wakeLock = null;
+  async function keepAwake() {
+    if (!('wakeLock' in navigator) || wakeLock || document.visibilityState !== 'visible' || !paired) return;
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } catch {
+      wakeLock = null;
+    }
+  }
+  function releaseAwake() {
+    if (wakeLock) wakeLock.release().catch(() => {});
+    wakeLock = null;
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    keepAwake();
+    // Mobile browsers suspend sockets in the background; reconnect at once on return.
+    if (secret && !ended && !ws) {
+      attempt = 0;
+      connect();
+    } else if (ws && Date.now() - lastIn > DEAD_MS) {
+      heartbeat();
+    }
+  });
+
+  // ---------- Start ----------
+
+  if (!/^[0-9a-f]{32}$/i.test(token)) {
+    ended = true;
+    showMessage(S.expiredTitle, S.expiredBody);
+  } else if (secret) {
+    show('remote');
+    render();
+    connect();
+  } else {
+    show('pair');
+    codeInput.focus();
+  }
+})();
+</script>
+</body>
+</html>

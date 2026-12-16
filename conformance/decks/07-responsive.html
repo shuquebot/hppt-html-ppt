@@ -1,0 +1,93 @@
+<!doctype html>
+<!-- HPPT conformance deck responsive. See conformance/README.md. MIT. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  .frame { position: fixed; inset: 0; border: 4px solid #f2b54a; pointer-events: none; }
+  .c { position: fixed; width: 6vmin; height: 6vmin; background: #f2b54a; }
+  .tl { top: 0; left: 0; } .tr { top: 0; right: 0; } .bl { bottom: 0; left: 0; } .br { bottom: 0; right: 0; }
+  .safe { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); border: 1px dashed rgba(238,236,230,.4);
+    display: none; pointer-events: none; }
+  .s43 { width: min(100vw, 133.33vh); height: min(75vw, 100vh); }
+  .s169 { width: min(100vw, 177.78vh); height: min(56.25vw, 100vh); border-color: rgba(127,209,139,.6); }
+  [data-step="1"] .frame { border-width: 12px; }
+  [data-step="2"] .safe { display: block; }
+</style>
+<title>Responsive viewport</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #101114; color: #eeece6; }
+  body { box-sizing: border-box; display: grid; grid-template-rows: auto 1fr auto; gap: 2vh;
+    padding: max(3vh, 16px) max(4vw, 16px);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial,
+      "PingFang SC", "Hiragino Sans", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .id { font: 600 clamp(11px, 1.3vw, 18px)/1 ui-monospace, Menlo, Consolas, monospace;
+    letter-spacing: .06em; text-transform: uppercase; color: #f2b54a; }
+  h1 { font-size: clamp(22px, 3.4vw, 54px); line-height: 1.1; margin: .35em 0 .3em; letter-spacing: -0.01em; }
+  .expect { margin: 0; max-width: 72ch; color: rgba(238, 236, 230, .68); font-size: clamp(13px, 1.25vw, 19px); }
+  main { display: grid; place-items: center; text-align: center; min-height: 0; }
+  #step { font: 700 clamp(48px, 16vmin, 240px)/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  #sub { color: rgba(238, 236, 230, .68); font-size: clamp(14px, 1.6vw, 24px); margin-top: 1vh; }
+  #log { list-style: none; margin: 0; padding: 0; max-height: 22vh; overflow: hidden;
+    font: clamp(11px, 1vw, 14px)/1.5 ui-monospace, Menlo, Consolas, monospace; color: rgba(238, 236, 230, .6); }
+  .ok { color: #7fd18b; } .bad { color: #ff8a7a; }
+</style>
+</head>
+<body>
+<header>
+  <div class="id">HPPT conformance · responsive</div>
+  <h1>Responsive viewport</h1>
+  <p class="expect">Shows the size it is given. On the audience screen it must equal the screen&#x27;s CSS size; previews must report the same numbers (rendered large and scaled down).</p>
+</header>
+<main><div><div id="step" style="font-size:clamp(32px,9vmin,160px)">0</div><div id="sub"></div></div><div class="frame"></div><div class="c tl"></div><div class="c tr"></div><div class="c bl"></div><div class="c br"></div><div class="safe s43"></div><div class="safe s169"></div></main>
+<ul id="log"></ul>
+<script>
+// Conformance helper (identical in every deck): shows the step and keeps a short log.
+var T = {
+  show: function (i, total, sub) {
+    document.getElementById('step').textContent = String(i)
+    document.getElementById('sub').textContent = (total ? 'step ' + i + ' of 0–' + (total - 1) : 'step ' + i) + (sub ? ' · ' + sub : '')
+  },
+  log: function (msg, cls) {
+    var li = document.createElement('li')
+    li.textContent = new Date().toISOString().slice(11, 23) + '  ' + msg
+    if (cls) li.className = cls
+    var log = document.getElementById('log')
+    log.insertBefore(li, log.firstChild)
+    while (log.children.length > 12) log.removeChild(log.lastChild)
+  },
+  // Keyboard navigation for direct viewing in a browser (spec section 2.2 rule 8).
+  keys: function (move) {
+    addEventListener('keydown', function (e) {
+      var d = { ArrowRight: 1, ArrowDown: 1, ' ': 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key]
+      if (d) { e.preventDefault(); move(d) }
+    })
+  }
+}
+</script>
+<script>
+var N = 3
+
+var current = 0
+function gcd(a, b) { return b ? gcd(b, a % b) : a }
+function render() {
+  var w = innerWidth, h = innerHeight, g = gcd(w, h)
+  document.getElementById('step').textContent = w + ' × ' + h
+  document.getElementById('sub').textContent = 'aspect ' + (w / g) + ':' + (h / g) + ' (' + (w / h).toFixed(3) +
+    ') · devicePixelRatio ' + devicePixelRatio + ' · step ' + current + ' of 0–2'
+}
+function goto(i) {
+  i = Math.max(0, Math.min(N - 1, Math.floor(Number(i) || 0)))
+  current = i
+  document.body.dataset.step = String(i)
+  render()
+  T.log('goto(' + i + ') at ' + innerWidth + 'x' + innerHeight)
+}
+addEventListener('resize', function () { render(); T.log('resize to ' + innerWidth + 'x' + innerHeight) })
+window.hppt = { version: 1, steps: [{ title: 'Size' }, { title: 'Edges' }, { title: 'Safe areas' }], goto: goto }
+T.keys(function (d) { goto(current + d) })
+goto(0)
+</script>
+</body>
+</html>

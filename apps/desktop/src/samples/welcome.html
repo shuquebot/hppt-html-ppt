@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="hppt-viewport" content="width=1920, height=1080">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>造一颗星球 · HPPT</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#01030a;color:#f8faff;overflow:hidden;user-select:none;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+main{width:1920px;height:1080px;overflow:hidden;position:absolute;top:50%;left:50%;transform-origin:center;background:#02050d;cursor:grab;touch-action:none}
+main:active{cursor:grabbing}
+canvas,#space,#stars,.shade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#space{opacity:.85}
+#stars{mix-blend-mode:screen;transform:scale(1.1)}
+.play #stars{transition:transform 1.35s cubic-bezier(.4,0,.2,1)}
+main:after{content:"";position:absolute;inset:0;background:linear-gradient(#0007,transparent 17%,transparent 79%,#0009);pointer-events:none}
+header,footer{z-index:1}
+.shade{background:linear-gradient(90deg,rgba(0,3,12,.8),transparent 53%);transition:opacity .65s}
+header,footer{position:absolute;left:112px;right:112px;display:flex;align-items:center;justify-content:space-between}
+header{top:82px}
+footer{bottom:76px}
+.brand,.index,.hint,.meter{display:flex;align-items:center}
+.brand{font:bold 30px/1 Arial,sans-serif;letter-spacing:.04em;gap:17px}
+.brand svg{overflow:visible}
+.brand i{height:22px;margin:0 8px;border-left:1px solid #ffffff58}
+.brand span,.index,.kicker,.meter{font:500 21px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em}
+.brand span,.index{color:#cedcea}
+.index{gap:18px}
+.index b{color:white;font-weight:600}
+.index em{display:block;width:106px;height:2px;background:#ffffff45}
+.index i{display:block;height:100%;background:#ffbd7c;transition:width .55s}
+article{position:absolute;top:50%;left:112px;transform:translateY(-48%);width:775px;text-shadow:0 5px 44px #0009}
+.kicker{display:flex;align-items:center;gap:18px;color:#ffbf83;letter-spacing:.2em;font-weight:700}
+.kicker:before{content:"";height:2px;width:46px;background:currentColor}
+h1{font-size:118px;line-height:1.13;letter-spacing:-.02em;font-weight:700;margin:35px 0 0}
+:lang(en) h1{font-size:114px;line-height:1.01;letter-spacing:-.046em}
+h1 strong{font-weight:inherit;color:#ffbd7c}
+h1 small{display:block;font:inherit;font-size:.7em;margin-bottom:10px}
+p{font-size:38px;line-height:1.53;color:#d3e2ed;margin:38px 0 0;font-weight:400;letter-spacing:.008em}
+:lang(en) p{font-size:36px;line-height:1.38;max-width:630px}
+.hint{font-size:26px;color:#d3e2ed;gap:16px}
+.hint svg{color:#ffbf83}
+.meter{gap:18px;color:#b6cfdb;text-shadow:0 1px 8px black}
+.meter b{color:white;font-size:25px;min-width:76px;text-align:end;letter-spacing:.02em}
+.meter span{width:145px;height:12px;background:repeating-linear-gradient(to right,#a1bed288 0px 2px,transparent 2px 8px);position:relative}
+.meter i{position:absolute;width:4px;top:-6px;height:24px;background:#ffbf83;box-shadow:0 0 12px #ff9a46}
+[data-scene="0"] h1{font-size:190px;line-height:1.04}
+[data-scene="0"] h1:lang(en){font-size:150px}
+[data-scene="0"] h1 small{font-size:.65em}
+[data-scene="0"] p{font-weight:400}
+[data-side="right"] article{left:1108px;width:735px}
+[data-side="right"] .shade{transform:scaleX(-1)}
+[data-side="center"] article{width:100%;left:0;top:35%;text-align:center}
+[data-side="center"] .shade{opacity:0}
+[data-side="center"] h1{font:bold 225px/.88 Arial,sans-serif;letter-spacing:.04em;margin:0;padding-left:.04em}
+[data-side="center"] p{margin:32px auto 0;max-width:none}
+[data-side="center"] .kicker{display:none}
+[data-scene="6"] article{top:31%}
+[data-scene="6"] .hint svg{transform:rotate(90deg)}
+[data-scene="6"] .shade{background:linear-gradient(90deg,#020511cc,transparent 43%)}
+[data-scene="4"] .shade{background:linear-gradient(90deg,#020511de,transparent 67%)}
+.play article>*{animation:enter .8s cubic-bezier(.19,1,.22,1) backwards}
+.play article h1{animation-delay:.08s}
+.play article p{animation-delay:.18s}
+@keyframes enter{from{transform:translateY(38px);filter:blur(9px);opacity:0}to{transform:none;filter:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main data-scene="0">
+<img id="space" alt="" src="sky.webp">
+<canvas id="stars" width="1920" height="1080"></canvas>
+<canvas id="planet" width="1920" height="1080"></canvas>
+<div class="shade"></div>
+<header>
+<div class="brand">
+<svg width="42" height="42" viewBox="-22 -22 44 44" fill="none" stroke-width="2.6">
+<circle r="15" stroke="white"/><ellipse rx="24" ry="6" stroke="#ffbc79" transform="rotate(-32)"/><circle r="3.2" cx="16" cy="-13" fill="#ffbc79"/>
+</svg>
+HPPT <i></i><span>ORBIT</span>
+</div>
+<div class="index"><b></b><em><i></i></em>09</div>
+</header>
+<article>
+<div class="kicker"></div>
+<h1></h1>
+<p></p>
+</article>
+<footer>
+<div class="hint">
+<svg width="42" height="30" viewBox="0 0 42 30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M10 8l-7 7 7 7m22-14 7 7-7 7M4 15h34"/>
+</svg>
+<span></span>
+</div>
+<div class="meter"><label></label><span><i></i></span><b></b></div>
+</footer>
+</main>
+<script id="fragment" type="x-shader/x-fragment">
+precision highp float;
+varying vec2 uv;
+uniform sampler2D gas;
+uniform sampler2D grooves;
+uniform vec3 body; // screen-space center and radius
+uniform vec4 axis; // roll, tilt, longitude, wireframe mix
+uniform vec4 sun;  // azimuth, elevation, ring coverage, cloud flow
+uniform vec4 moon; // projected position, depth, radius
+const float PI=3.14159265;
+const vec3 ice=vec3(.32,.73,1.);
+const vec3 warm=vec3(1.,.64,.32);
+float sq(float x){return x*x;}
+float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.005837))));}
+float belt(float r) {
+  return smoothstep(1.19,1.23,r)*(1.-smoothstep(1.23+sun.z*1.02,1.25+sun.z*1.02,r))*sun.z;
+}
+float shadow(vec3 p,vec3 light,float radius) {
+  float t=dot(p,light);
+  return (1.-smoothstep(radius-.04,radius+.05,length(p-light*t)))*step(0.,t);
+}
+float grid(float x,float width){
+  return 1.-smoothstep(0.,width,abs(fract(x+.5)-.5));
+}
+void main(){
+  vec2 v=(uv-body.xy)*vec2(1.77777778,1.)/body.z;
+  float cs=cos(axis.x),sn=sin(axis.x);
+  mat2 turn=mat2(cs,-sn,sn,cs);
+  vec2 p=turn*v;
+  float d=length(p);
+  float s=sin(axis.y),c=cos(axis.y);
+  vec3 light=normalize(vec3(turn*vec2(sin(sun.x),sun.y),cos(sun.x)));
+  vec3 satellite=vec3(turn*moon.xy,moon.z);
+  float ldot=dot(normalize(p+vec2(.0001)),light.xy);
+  float edge=max(0.,d-1.);
+  float back=smoothstep(-.1,1.,ldot);
+  vec3 glow=mix(ice,warm,back*.76);
+  float halo=exp(-edge*12.)*.24+exp(-edge*55.)*.54+exp(-edge*3.)*.08;
+  vec3 col=glow*halo*(.12+.88*back);
+  float alpha=min(1.,halo*(.13+back));
+  float z=sqrt(max(0.,1.-d*d));
+  float lineWidth=.0015/body.z;
+  vec2 disk=vec2(p.x,p.y/s);
+  float depth=disk.y*c;
+  float rr=length(disk);
+  vec3 nrm=vec3(p,z);
+  if(d<=1.){
+    float latitude=p.y*c-z*s;
+    float longitude=atan(p.x,z*c+p.y*s)/(2.*PI)+.5+axis.z;
+    float lat=asin(clamp(latitude,-1.,1.))/PI+.5;
+    float wind=sin(33.*lat)+.4*sin(110.*lat)+.3*sin(13.*lat);
+    vec2 coords=vec2(longitude+sun.w*wind,lat);
+    vec3 cloud=texture2D(gas,coords).rgb;
+    float diffuse=dot(nrm,light);
+    float lit=smoothstep(-.11,.35,diffuse);
+    float rim=pow(1.-z,3.);
+    float eclipse=shadow(satellite-nrm,light,moon.w)*step(.001,moon.w);
+    float k=light.y*c-light.z*s;
+    float t=-latitude/(k+.00001);
+    vec3 hit=nrm+t*light;
+    float ringRadius=length(hit);
+    float shade=belt(ringRadius)*step(.0,t)*texture2D(grooves,vec2((ringRadius-1.18)/1.1,.5)).r;
+    float exposure=(1.-.9*eclipse)*(1.-.96*shade);
+    vec3 albedo=pow(cloud,vec3(1.28))*vec3(1.03,1.03,1.09);
+    col=albedo*(.045+.95*sqrt(max(0.,diffuse+.09))*exposure);
+    col+=vec3(.016,.039,.092)*(.38+rim);
+    col+=warm*exp(-abs(diffuse-.04)*12.)*.27*exposure;
+    col+=mix(ice,vec3(1.,.86,.68),lit)*rim*(.24+lit*.68);
+    col+=glow*pow(1.-z,10.)*(.44+lit);
+    if(axis.w>.001){
+      float a=grid(longitude*36.,lineWidth*10.)+grid(lat*18.,lineWidth*10.);
+      float b=grid(longitude*72.,lineWidth*6.)*grid(lat*36.,lineWidth*6.);
+      vec3 mesh=vec3(.007,.04,.08)+ice*(.10*lit+a*.6+b*.75+rim*.9);
+      mesh+=warm*grid(lat*.999+.5,lineWidth)*1.6;
+      col=mix(col,mesh,axis.w);
+    }
+    alpha=1.;
+  }
+  if(rr>1.18 && rr<2.3 && sun.z>0. && (d>1. || depth>z)){
+    float r=(rr-1.18)/1.1;
+    float band=texture2D(grooves,vec2(r,.5)).r;
+    vec3 ringPoint=vec3(p,depth);
+    float umbra=shadow(-ringPoint,light,1.);
+    float dust=hash(floor(disk*820.));
+    float a=belt(rr)*clamp(band*1.28,0.,1.);
+    vec3 hue=mix(vec3(.48,.69,.89),vec3(1.,.85,.64),.52+.44*cos(15.*r));
+    vec3 rock=hue*(band*.87+.29+.18*dust+.32*back)*(1.-.93*umbra);
+    col=mix(col,rock,a);
+    alpha+=(1.-alpha)*a;
+  }
+  vec2 mp=(p-satellite.xy)/max(.0001,moon.w);
+  if(moon.w>.001 && length(mp)<1. && (d>1. || satellite.z>z)){
+    vec3 mn=vec3(mp,sqrt(1.-dot(mp,mp)));
+    float craters=texture2D(gas,mp*.19+vec2(.3,.45)).g;
+    float rock=.43+.44*craters+.12*hash(floor(mp*120.));
+    col=vec3(.018,.028,.048)+vec3(1.,.88,.76)*rock*sqrt(max(0.,dot(mn,light)));
+    col+=ice*.28*pow(1.-mn.z,3.);
+    alpha=1.;
+  }
+  // A low sun behind the limb.
+  vec2 flare=turn*normalize(vec2(sin(sun.x),sun.y));
+  float fl=smoothstep(.18,.95,-light.z)*smoothstep(.93,1.,d);
+  vec2 delta=p-flare;
+  float bloom=fl*(.7*exp(-length(delta)*5.)+.85*exp(-length(delta)*21.)
+    +1.4*exp(-abs(v.y-sun.y/length(vec2(sin(sun.x),sun.y)))*220.-abs(delta.x)*3.));
+  col+=warm*bloom;
+  alpha=clamp(alpha+bloom,0.,1.);
+  gl_FragColor=vec4(min(col,vec3(alpha)),alpha);
+}
+</script>
+<img hidden id="gas" src="gas.webp" alt="">
+<script>
+'use strict'
+const $=s=>document.querySelector(s)
+const en=document.documentElement.lang==='en'
+const stage=$('main')
+const TAU=2*Math.PI
+const clamp=(value,min,max)=>Math.max(min,Math.min(max,value))
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+const title=en?'Build a planet · HPPT':'造一颗星球 · HPPT'
+document.title=title
+// Each stop has an absolute camera and material state. Chapter builds share a page.
+const chapters=[
+  // page, heading, camera (center, radius), roll, axial tilt, longitude, grid, sun, rings, wind, moon(x,y,z,r)
+  [1,'PLANET  01   /   AURELIA', [.718,.50,.369,-.41,.31,.955,0,-1.12,-.67,1,.004, -.86,-.80,1.2,.092]],
+  [2,'01    GEOMETRY', [.695,.51,.352,.18,.27,.86,1,-1.1,-.45,0,0, 0,0,0,0]],
+  [2,'02    ATMOSPHERE', [.716,.525,.465,.38,.18,1.025,0,-.62,-.47,0,0,0,0,0,0]],
+  [3,'03    LIGHT', [.30,.53,.36,-.24,.09,1.09,0,2.34,-.6,0,0, 0,0,0,0]],
+  [4,'04    TURBULENCE', [1.01,.65,.89,-.55,.12,1.062,0,-1.,-.30,0,.012,0,0,0,0]],
+  [5,'05    ORBIT', [.68,.51,.251,-.4,.73,1.11,0,-.79,-.93,1,.008,0,0,0,0]],
+  [5,'06    INCLINATION', [.60,.56,.307,.035,.055,1.053,0,-1.55,-.50,1,.008,0,0,0,0]],
+  [6,'07    TRANSIT', [.302,.50,.407,.70,.33,1.01,0,-.30,-.32,0,.002,-.47,-.22,2.1,.194]],
+  [7,'08    FINALE', [.50,1.79,1.16,0,.15,1.,0,3.04,-.54,0,.009,0,0,0,0]]
+]
+const zh=[
+ ['造一颗星球','<small>造一颗</small>星球<strong>.</strong>','一个 HTML 文件，<br>一颗可以转动的星球。','拖动旋转  ·  点按进入','试着在左侧画面上左右拖动，然后单击。星球会转动，观众屏同步变化。手机下滑或按 → 也能推进。'],
+ ['经纬线','先画一张<br>会转的网','横线定纬度，竖线定经度。<br>把它们围成一个球。','拖动查看不同经度','把球转给观众看。注意经线如何汇聚到两极。再按一次下一步，给同一个球披上云层。'],
+ ['云层','把风暴<br>铺满球面','沿着这张网，<br>让每一缕云找到自己的位置。','拖动寻找风暴眼','这是同一页的第二步。旋转球体，看看云带如何绕到背面。下一步，我们把灯移到星球背后。'],
+ ['昼夜','日出，<br>由你决定','移动光源，看看白昼<br>怎样越过这颗星球。','左右拖动光源','缓慢向左拖动约三分之一屏，让暗面被照亮。再向右拖动，观察明暗交界线和边缘的光晕。'],
+ ['风暴','潜入云海','相邻的云带以不同速度流动，<br>风暴在交界处卷起。','拖动改变风向与风速','把画面放大到能看清涡旋的距离。左右拖动改变风速和方向，停下后纹理仍随时间变化。'],
+ ['星环','给它一枚<br>光环','同一束光，照亮了星环，<br>也把它的影子投在云层上。','拖动调整星环倾角','请观众留意星环落在行星表面的暗纹，以及藏在星球阴影中的那段环。下一步把视线降到星环平面。'],
+ ['侧视','一条线？','换个角度，再看一次。','上下拖动展开星环','从侧面看，刚刚那么宽的星环几乎消失了。向下拖动让星环展开。这里改变的是观察角度。'],
+ ['凌星','追上<br>月亮的影子','让卫星掠过云顶，<br>看看影子会落在哪里。','左右拖动卫星','将小卫星拖到球体边缘，观察投影的位置和大小。下一步把镜头拉到云层上方，结束这段旅程。'],
+ ['一份 HTML','HPPT','把一个世界，装进一份 HTML。','拖动点亮地平线','刚才的星球始终在现场计算。回到主界面，复制「Skill 帮助」给你的 AI，把下一个想法做成能演示的 HTML。']
+]
+const english=[
+ ['Build a planet','<small>Build a</small>planet<strong>.</strong>','One HTML file. A world<br>you can turn in your hands.','Drag to rotate  ·  Click to begin','Drag across the current view to rotate the planet on both screens. Click, press Right or swipe down on your phone to begin.'],
+ ['Coordinates','Bend a grid<br>into a globe','Latitude runs across. Longitude<br>meets at the poles.','Drag to rotate','Show how the meridians meet at the poles. Advance once more to wrap the same sphere in clouds.'],
+ ['Atmosphere','Wrap it<br>in clouds','Each point on the grid finds<br>its place in the atmosphere.','Drag to find the storm','This is a build on the same page. Rotate the sphere to find a storm. Next we move the light behind it.'],
+ ['Daybreak','Cue the<br>sunrise','Move the light and watch dawn<br>cross the planet.','Drag to move the sun','Drag left by about a third of the frame to bring up the sun. Drag back to watch the glow at the edge.'],
+ ['Wind','Into the<br>storm','Clouds race at different speeds.<br>Eddies form along their edges.','Drag to change the wind','We are close enough to see the vortices. Drag left and right to reverse the wind or speed it up.'],
+ ['Rings','A halo<br>of ice','Sunlight catches the rings.<br>Their shadows trace the clouds.','Drag to tilt the rings','Point out the shadows on the clouds and the dark gap where the planet shades the rings. Next we move down to the ring plane.'],
+ ['Edge on','One line?','Try a different angle.','Drag vertically to tilt','Viewed edge-on, the rings almost vanish. Drag down to open up the view.'],
+ ['Transit','Chase the<br>shadow','Guide the moon across the sky.<br>Watch the shadow follow.','Drag to move the moon','Move the moon to the edge of the planet and watch its shadow. Advance to fly above the horizon.'],
+ ['One HTML file','HPPT','A whole world in one HTML file.','Drag to light the horizon','The entire journey was rendered live. Copy the Skill from the HPPT home screen to your AI assistant to make a deck of your own.']
+]
+const script=en?english:zh
+const meters=['LONGITUDE','LONGITUDE','LONGITUDE','SUN','FLOW','TILT','TILT','TRANSIT','SUN']
+const fit=()=>stage.style.transform='translate(-50%,-50%) scale('+Math.min(innerWidth/1920,innerHeight/1080)+')'
+fit()
+addEventListener('resize',fit)
+
+let seed=141
+function rand(){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  return seed/4294967296
+}
+// One deterministic field shared by the live scene and every thumbnail.
+const stars=$('#stars').getContext('2d')
+for(let i=0;i<2800;i++){
+  const x=rand()*1920,y=rand()*1080,s=rand()**8*1.18+.32
+  const color=rand()>.8?'255,218,172':'190,222,255'
+  stars.fillStyle='rgba('+color+','+(.11+rand()*.69)+')'
+  stars.beginPath();stars.arc(x,y,s,0,TAU);stars.fill()
+  if(s<1.28||rand()>.28)continue
+  const g=stars.createRadialGradient(x,y,0,x,y,16)
+  g.addColorStop(0,'rgba('+color+',.76)');g.addColorStop(.16,'rgba('+color+',.19)');g.addColorStop(1,'transparent')
+  stars.fillStyle=g;stars.fillRect(x-16,y-16,32,32)
+  stars.fillStyle='rgba('+color+',.28)';stars.fillRect(x-.4,y-7,.8,14);stars.fillRect(x-6,y-.4,12,.8)
+}
+const grooves=document.createElement('canvas')
+grooves.width=2048;grooves.height=1
+const strips=grooves.getContext('2d')
+for(let x=0;x<2048;x++){
+  const r=x/2048
+  const lane=r<.14?.22:r<.26?.43:r<.61?.87:r<.685?.06:r<.89?.62:r<.936?.05:.22
+  const g=lane*(.82+.22*Math.sin(108*r)+.13*Math.sin(340*r)+.17*Math.cos(1850*r)+rand()*.36)
+  strips.fillStyle='rgb('+Math.round(255*g)+' 0 0)'
+  strips.fillRect(x,0,1,1)
+}
+function gpu(canvas){
+  const gl=canvas.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,preserveDrawingBuffer:true})
+  if(!gl)return null
+  const program=gl.createProgram()
+  function shader(type,src){
+    const sh=gl.createShader(type)
+    gl.shaderSource(sh,src);gl.compileShader(sh)
+    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh))
+    gl.attachShader(program,sh)
+  }
+  shader(gl.VERTEX_SHADER,'attribute vec2 point; varying vec2 uv; void main(){uv=point*vec2(.5,-.5)+.5;gl_Position=vec4(point,0.,1.);}')
+  shader(gl.FRAGMENT_SHADER,$('#fragment').textContent)
+  gl.linkProgram(program)
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+  gl.useProgram(program)
+  const point=gl.getAttribLocation(program,'point')
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW)
+  gl.enableVertexAttribArray(point)
+  gl.vertexAttribPointer(point,2,gl.FLOAT,false,0,0)
+  const loc=name=>gl.getUniformLocation(program,name)
+  function texture(name,source,unit){
+    gl.activeTexture(gl.TEXTURE0+unit)
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,name==='gas'?gl.REPEAT:gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+    gl.generateMipmap(gl.TEXTURE_2D)
+    gl.uniform1i(loc(name),unit)
+  }
+  texture('gas',$('#gas'),0);texture('grooves',grooves,1)
+  const body=loc('body'),axis=loc('axis'),sun=loc('sun'),moon=loc('moon')
+  return v=>{
+    gl.viewport(0,0,canvas.width,canvas.height)
+    gl.uniform3fv(body,v.slice(0,3));gl.uniform4fv(axis,v.slice(3,7))
+    gl.uniform4fv(sun,v.slice(7,11));gl.uniform4fv(moon,v.slice(11))
+    gl.drawArrays(gl.TRIANGLES,0,3)
+  }
+}
+// Software path for machines with WebGL disabled. Use the same spherical UVs,
+// tilted ring plane and light direction at a lower internal resolution.
+function software(canvas){
+  const ctx=canvas.getContext('2d')
+  const tex=document.createElement('canvas')
+  tex.width=1024;tex.height=512
+  const map=tex.getContext('2d')
+  map.drawImage($('#gas'),0,0,1024,512)
+  const gas=map.getImageData(0,0,1024,512).data
+  const band=strips.getImageData(0,0,2048,1).data
+  canvas.width=960;canvas.height=540
+  const buffer=ctx.createImageData(960,540),data=buffer.data
+  return v=>{
+    const [cx,cy,radius,roll,tilt,lon,grid,az,el,rings,wind,mx,my,mz,mr]=v
+    const c=Math.cos(roll),s=Math.sin(roll),a=Math.cos(tilt),b=Math.sin(tilt)
+    const norm=Math.hypot(1,el),lx=Math.sin(az)/norm,ly=el/norm,lz=Math.cos(az)/norm
+    const R=540*radius,X=cx*960,Y=cy*540
+    data.fill(0)
+    for(let j=0;j<540;j++)for(let i=0;i<960;i++){
+      const u=(i-X)/R,w=(j-Y)/R,x=c*u+s*w,y=-s*u+c*w
+      const d=x*x+y*y,z=Math.sqrt(Math.max(0,1-d)),idx=(j*960+i)*4
+      const disk=y/b,rr=x*x+disk*disk
+      if(mr>.001 && (u-mx)**2+(w-my)**2<mr*mr && (d>1||mz>z)){
+        const m=125-(u-mx+w-my)/mr*70
+        data[idx]=m;data[idx+1]=m;data[idx+2]=m;data[idx+3]=255
+      }else if(rings>.01 && (d>1||disk*a>z) && rr>1.42 && rr<(1.2+rings*1.04)**2){
+        const density=band[4*Math.floor((Math.sqrt(rr)-1.18)/1.1*2048)]
+        const m=70+density*.8
+        data[idx]=m+6;data[idx+1]=m;data[idx+2]=m*.88;data[idx+3]=d>1?density:255
+      }else if(d<1){
+        const lat=Math.asin(y*a-z*b)/Math.PI+.5
+        const l=Math.atan2(x,z*a+y*b)/TAU+lon+.5+wind*Math.sin(33*lat)
+        const texel=4*(Math.floor(lat*511)*1024+(Math.floor(l*1024)&1023))
+        const light=Math.sqrt(Math.max(0,u*lx+w*ly+z*lz+.07))
+        const t=(mz-z)/Math.max(.01,lz)
+        const shadow=mr>0 && (mx-u-lx*t)**2+(my-w-ly*t)**2<mr*mr
+        const k=(.05+light)*(shadow ? .1 : 1)
+        const rim=(1-z)**3
+        const mesh=(Math.abs(l*36-Math.round(l*36))<.036||Math.abs(lat*18-Math.round(lat*18))<.036)?1:.1
+        data[idx]=gas[texel]*k*(1-grid)+grid*mesh*100+80*rim
+        data[idx+1]=gas[texel+1]*k*(1-grid)+grid*mesh*200+170*rim+4
+        data[idx+2]=gas[texel+2]*k*(1-grid)+grid*mesh*242+250*rim+13
+        data[idx+3]=255
+      }else if(d<1.35){
+        data[idx]=105;data[idx+1]=184;data[idx+2]=252
+        data[idx+3]=Math.exp((1-d)*12)*120
+      }
+    }
+    ctx.putImageData(buffer,0,0)
+    if(lz<-.2){
+      const hx=X+R*lx/Math.hypot(lx,ly),hy=Y+R*ly/Math.hypot(lx,ly)
+      const g=ctx.createRadialGradient(hx,hy,0,hx,hy,R*.34)
+      g.addColorStop(0,'#fff');g.addColorStop(.13,'#ffb048c0');g.addColorStop(1,'#ff983200')
+      ctx.fillStyle=g;ctx.fillRect(0,0,960,540)
+    }
+  }
+}
+let index=0,preview=false,draw=null,slow=false,raf=0,last=0,changed=0
+let drag={x:0,y:0},windStart=0,windPhase=0,from=null,current=null
+const still=()=>preview||reduced.matches
+function caption(play){
+  const [,heading,description,hint]=script[index]
+  stage.dataset.scene=index
+  stage.dataset.side=[3,7].includes(index)?'right':index===8?'center':'left'
+  $('.kicker').textContent=chapters[index][1]
+  $('h1').innerHTML=heading
+  $('p').innerHTML=description
+  $('.hint span').textContent=hint
+  $('.index b').textContent=String(index+1).padStart(2,'0')
+  $('.index i').style.width=(index+1)*100/chapters.length+'%'
+  $('.meter label').textContent=meters[index]
+  stage.classList.remove('play')
+  if(play){void stage.offsetWidth;stage.classList.add('play')}
+  const [cx,cy,r]=chapters[index][2]
+  $('#stars').style.transform='translate('+((cx-.5)*125)+'px,'+((cy-.5)*23)+'px) scale('+(1.10+r*.18)+')'
+}
+function flow(t){
+  return windPhase+(t-windStart)*clamp(1+drag.x*6,-3,3)*.002
+}
+function pose(now){
+  const v=chapters[index][2].slice()
+  const t=still()?0:(Date.now()%90000)/1000
+  let value,progress,unit='°'
+  const x=drag.x,y=drag.y
+  if(index===3||index===8){
+    const last=index===8
+    if(last){
+      const angle=clamp(Math.PI-v[7]+x*1.6,-.44,.44)
+      v[7]=Math.PI-angle
+      value=Math.round(angle*180/Math.PI);progress=.5+angle/.88
+    }else{
+      v[7]=clamp(v[7]+x*5,-2.72,2.72)
+      value=Math.round(v[7]*180/Math.PI);progress=.5+v[7]/5.44
+    }
+  }else if(index===4){
+    const speed=clamp(1+x*6,-3,3)
+    v[10]+=still()?x*.09:.048*Math.sin(flow(now/1000)/.048)
+    value=speed.toFixed(1);unit='×';progress=.5+speed/6
+  }else if(index===5||index===6){
+    v[4]=clamp(v[4]+y*3+x*1.3,.022,1.39)
+    // Dolly back as the projected ellipse opens to keep the ring clear of the copy.
+    const open=clamp((v[4]-.055)/1.2,0,1)
+    if(index===6){
+      v[0]+=.064*open
+      v[1]-=.06*open
+      v[2]-=.096*open
+    }else v[2]-=.062*Math.max(0,v[4]-.73)
+    value=Math.round(v[4]*180/Math.PI);progress=v[4]/1.39
+  }else if(index===7){
+    v[11]=clamp(v[11]+x*4,-1.5,1.5)
+    v[12]+=.21*v[11]
+    v[13]=Math.sqrt(4.8-v[11]**2)
+    progress=.5+v[11]/3;value=Math.round(progress*100);unit='%'
+  }else{
+    v[5]-=x*1.55;v[3]+=clamp(y*1.2,-.55,.55)
+    progress=((1-v[5])%1+1)%1;value=Math.round(progress*360)
+  }
+  if($('.meter b').textContent!==value+unit){
+    $('.meter b').textContent=value+unit
+    $('.meter i').style.left=clamp(progress,0,1)*100+'%'
+  }
+  if(!still()){
+    v[5]+=.088*Math.sin(t*TAU/90)
+    if(index===0){v[3]+=.05*Math.sin(t*TAU/45);v[11]+=.085*Math.cos(t*TAU/45)}
+  }
+  return v
+}
+function render(now){
+  if(!draw)return
+  const goal=pose(now)
+  if(from&&!still()){
+    let q=clamp((now-changed)/1250,0,1)
+    q=q*q*q*(q*(q*6-15)+10)
+    current=goal.map((v,i)=>from[i]+(v-from[i])*q)
+    if(q>=1)from=null
+  }else current=goal
+  draw(current)
+}
+function tick(now){
+  raf=0
+  if(still()||document.hidden||!draw)return
+  if(now-last>=(slow?100:from?15:32)){render(now);last=now}
+  schedule()
+}
+function schedule(){
+  if(!raf&&!still()&&!document.hidden&&draw)raf=requestAnimationFrame(tick)
+}
+function go(step){
+  if(!Number.isInteger(step)||step<0||step>=chapters.length||index===step)return
+  const forward=step===index+1&&!still()
+  from=forward?current:null
+  changed=performance.now()
+  windPhase=0;windStart=changed/1000
+  drag={x:0,y:0}
+  index=step
+  caption(forward)
+  render(changed);schedule()
+}
+function move(x,y){
+  if(!Number.isFinite(x)||!Number.isFinite(y)||drag.x===x&&drag.y===y)return
+  const time=performance.now()
+  windPhase=flow(time/1000);windStart=time/1000
+  drag={x,y}
+  render(time)
+}
+window.hppt={version:1,title,steps:chapters.map(([page],i)=>({page,title:script[i][0],note:script[i][4]})),goto:go}
+caption(false)
+function init(){
+  let canvas=$('#planet')
+  try{draw=gpu(canvas)}catch(e){console.warn(e)}
+  if(!draw){
+    const replacement=canvas.cloneNode()
+    canvas.replaceWith(replacement);canvas=replacement
+    draw=software(canvas);slow=true
+  }else{
+    canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();draw=null})
+    canvas.addEventListener('webglcontextrestored',init,{once:true})
+  }
+  render(performance.now());schedule()
+}
+const image=$('#gas')
+if(image.complete)init()
+else image.addEventListener('load',init,{once:true})
+addEventListener('message',e=>{
+  const m=e.data
+  if(e.source!==parent||!m||m.hppt!==1)return
+  if(m.type==='orbit'&&m.step===index)move(m.x,m.y)
+  if(!preview&&(m.type==='step-preview'||m.type==='audio'&&m.preview)){
+    preview=true
+    if(!slow){$('#planet').width=960;$('#planet').height=540}
+    from=null;caption(false);render(performance.now())
+  }
+})
+document.addEventListener('visibilitychange',schedule)
+reduced.addEventListener('change',()=>{from=null;render(performance.now());schedule()})
+if(parent===window){
+  addEventListener('keydown',e=>{
+    if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key))go(index+1)
+    else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key))go(index-1)
+    else if(e.key==='Home')go(0)
+    else if(e.key==='End')go(chapters.length-1)
+    else return
+    e.preventDefault()
+  })
+  let start
+  stage.onpointerdown=e=>{
+    if(e.button!==0)return
+    stage.setPointerCapture(e.pointerId)
+    start={x:e.clientX,y:e.clientY,origin:drag}
+  }
+  stage.onpointermove=e=>{
+    if(!start)return
+    const dx=e.clientX-start.x,dy=e.clientY-start.y
+    if(Math.hypot(dx,dy)<5)return
+    const width=stage.getBoundingClientRect().width
+    move(start.origin.x+dx/width,start.origin.y+dy/width)
+  }
+  stage.onpointerup=()=>{if(start&&start.origin===drag)go(index+1);start=null}
+  stage.onpointercancel=()=>{start=null}
+}
+</script>
+</body>
+</html>

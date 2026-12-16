@@ -1,0 +1,122 @@
+<!doctype html>
+<!-- HPPT conformance deck microphone-declared. See conformance/README.md. MIT. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Microphone with declared permission</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #101114; color: #eeece6; }
+  body { box-sizing: border-box; display: grid; grid-template-rows: auto 1fr auto; gap: 2vh;
+    padding: max(3vh, 16px) max(4vw, 16px);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial,
+      "PingFang SC", "Hiragino Sans", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .id { font: 600 clamp(11px, 1.3vw, 18px)/1 ui-monospace, Menlo, Consolas, monospace;
+    letter-spacing: .06em; text-transform: uppercase; color: #f2b54a; }
+  h1 { font-size: clamp(22px, 3.4vw, 54px); line-height: 1.1; margin: .35em 0 .3em; letter-spacing: -0.01em; }
+  .expect { margin: 0; max-width: 72ch; color: rgba(238, 236, 230, .68); font-size: clamp(13px, 1.25vw, 19px); }
+  main { display: grid; place-items: center; text-align: center; min-height: 0; }
+  #step { font: 700 clamp(48px, 16vmin, 240px)/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  #sub { color: rgba(238, 236, 230, .68); font-size: clamp(14px, 1.6vw, 24px); margin-top: 1vh; }
+  #log { list-style: none; margin: 0; padding: 0; max-height: 22vh; overflow: hidden;
+    font: clamp(11px, 1vw, 14px)/1.5 ui-monospace, Menlo, Consolas, monospace; color: rgba(238, 236, 230, .6); }
+  .ok { color: #7fd18b; } .bad { color: #ff8a7a; }
+</style>
+</head>
+<body>
+<header>
+  <div class="id">HPPT conformance · microphone-declared</div>
+  <h1>Microphone with declared permission</h1>
+  <p class="expect">Declares permissions: [&#x27;microphone&#x27;]. Step 1 requests audio and shows a level meter; step 2 requests the camera (always rejected); step 3 lists devices (one virtual device).</p>
+</header>
+<main><div><div id="step">0</div><div id="sub"></div><div style="margin:3vh auto 0;width:40vw;height:2vh;border:1px solid #555"><div id="bar" style="height:100%;width:0;background:#7fd18b"></div></div></div></main>
+<ul id="log"></ul>
+<script>
+// Conformance helper (identical in every deck): shows the step and keeps a short log.
+var T = {
+  show: function (i, total, sub) {
+    document.getElementById('step').textContent = String(i)
+    document.getElementById('sub').textContent = (total ? 'step ' + i + ' of 0–' + (total - 1) : 'step ' + i) + (sub ? ' · ' + sub : '')
+  },
+  log: function (msg, cls) {
+    var li = document.createElement('li')
+    li.textContent = new Date().toISOString().slice(11, 23) + '  ' + msg
+    if (cls) li.className = cls
+    var log = document.getElementById('log')
+    log.insertBefore(li, log.firstChild)
+    while (log.children.length > 12) log.removeChild(log.lastChild)
+  },
+  // Keyboard navigation for direct viewing in a browser (spec section 2.2 rule 8).
+  keys: function (move) {
+    addEventListener('keydown', function (e) {
+      var d = { ArrowRight: 1, ArrowDown: 1, ' ': 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key]
+      if (d) { e.preventDefault(); move(d) }
+    })
+  }
+}
+</script>
+<script>
+var N = 4
+
+var current = 0
+var stream = null, raf = 0
+function meter(s) {
+  var ctx = new AudioContext(), an = ctx.createAnalyser(), data = new Uint8Array(an.fftSize)
+  ctx.createMediaStreamSource(s).connect(an)
+  var bar = document.getElementById('bar')
+  ;(function loop() {
+    an.getByteTimeDomainData(data)
+    var peak = 0
+    for (var k = 0; k < data.length; k++) peak = Math.max(peak, Math.abs(data[k] - 128))
+    bar.style.width = Math.min(100, peak / 1.28) + '%'
+    raf = requestAnimationFrame(loop)
+  })()
+}
+function requestMic() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { T.log('getUserMedia unavailable', 'bad'); return }
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) {
+    stream = s
+    var t = s.getAudioTracks()[0]
+    T.log('microphone granted: "' + (t && t.label) + '"', 'ok')
+    meter(s)
+  }, function (e) {
+    T.log('microphone rejected: ' + e.name + ' (fallback shown)')
+    document.getElementById('bar').style.width = '0'
+  })
+}
+function requestCamera() {
+  navigator.mediaDevices.getUserMedia({ video: true }).then(function () {
+    T.log('camera GRANTED (must be rejected)', 'bad')
+  }, function (e) { T.log('camera rejected: ' + e.name, 'ok') })
+}
+function listDevices() {
+  navigator.mediaDevices.enumerateDevices().then(function (list) {
+    T.log('enumerateDevices: ' + list.length + ' device(s): ' + list.map(function (d) { return d.kind + ' "' + d.label + '"' }).join(', '),
+      list.length === 1 ? 'ok' : 'bad')
+  }, function (e) { T.log('enumerateDevices failed: ' + e.name) })
+}
+
+function goto(i) {
+  i = Math.max(0, Math.min(N - 1, Math.floor(Number(i) || 0)))
+  current = i
+  T.show(i, N, ['intro', 'microphone level', 'camera request', 'device list'][i])
+  if (i === 1 && !stream) requestMic()
+  if (i === 2) requestCamera()
+  if (i === 3) listDevices()
+}
+window.hppt = {
+  version: 1,
+  permissions: ['microphone'],
+  steps: [
+    { title: 'Intro', note: 'The host asked for microphone confirmation before the show.' },
+    { title: 'Level meter', note: 'Speak: the bar moves on the audience screen only.' },
+    { title: 'Camera', note: 'Camera requests are always rejected.' },
+    { title: 'Devices', note: 'Exactly one virtual input device is listed.' }
+  ],
+  goto: goto
+}
+T.keys(function (d) { goto(current + d) })
+goto(0)
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "audience",
+  "description": "The audience window on the second screen: it only exchanges events with the presenter window.",
+  "windows": ["audience"],
+  "permissions": ["core:event:default"]
+}

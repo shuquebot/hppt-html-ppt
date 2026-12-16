@@ -1,0 +1,212 @@
+/*
+ * HPPT design tokens. See docs/design/design-language.md.
+ * Components must use these variables instead of raw values.
+ * Theme selection: <html data-theme="light|dark">; without it, the system theme applies.
+ */
+
+:root {
+  /* Typography */
+  --font-ui: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", Arial,
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+  --font-mono: ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
+
+  --text-caption: 500 11px/14px var(--font-ui);
+  --text-footnote: 400 12px/16px var(--font-ui);
+  --text-body: 400 13px/18px var(--font-ui);
+  --text-body-strong: 600 13px/18px var(--font-ui);
+  --text-callout: 400 15px/20px var(--font-ui);
+  --text-title3: 600 17px/22px var(--font-ui);
+  --text-title2: 600 22px/28px var(--font-ui);
+  --text-title1: 600 28px/34px var(--font-ui);
+  --text-display: 300 64px/68px var(--font-ui);
+  --tracking-tight: -0.01em;
+  --tracking-tighter: -0.02em;
+  --measure: 68ch;
+
+  /* Spacing (4-point grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 56px;
+  --space-10: 80px;
+
+  /* Control heights */
+  --control-sm: 22px;
+  --control-md: 28px;
+  --control-lg: 36px;
+  --touch-target: 44px;
+  --step-width: 128px;
+  --step-width-compact: 96px;
+
+  /* Shape */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+  --hairline: 1px;
+
+  /* Motion */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --ease-spring: cubic-bezier(0.34, 1.2, 0.64, 1);
+
+  /* Presentation surfaces are black in every theme. */
+  --present-bg: #000;
+  /* The presenter view is dark in every theme, to keep the room dark. */
+  --presenter-bg: #0e0e10;
+  --presenter-surface: #1b1b1e;
+  --presenter-label-1: rgb(255 255 255 / 0.92);
+  --presenter-label-2: rgb(255 255 255 / 0.6);
+  --presenter-label-3: rgb(255 255 255 / 0.38);
+  --presenter-fill: rgb(255 255 255 / 0.08);
+  --presenter-fill-strong: rgb(255 255 255 / 0.14);
+
+  /* Brand accent (HPPT Blue) */
+  --accent-light: #0a66e0;
+  --accent-dark: #3d8bff;
+}
+
+@media (min-resolution: 2dppx) {
+  :root { --hairline: 0.5px; }
+}
+
+/* Light theme (default and when the system prefers light) */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #f5f5f7;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-sidebar: #ececef;
+
+  --label-1: rgb(0 0 0 / 0.88);
+  --label-2: rgb(0 0 0 / 0.58);
+  --label-3: rgb(0 0 0 / 0.38);
+  --label-4: rgb(0 0 0 / 0.18);
+
+  --fill-1: rgb(0 0 0 / 0.05);
+  --fill-2: rgb(0 0 0 / 0.08);
+  --fill-3: rgb(0 0 0 / 0.12);
+  --separator: rgb(0 0 0 / 0.1);
+  --outline-thumb: rgb(0 0 0 / 0.1);
+
+  --accent: var(--accent-light);
+  --accent-hover: #0858c4;
+  --on-accent: #ffffff;
+  --accent-soft: rgb(10 102 224 / 0.12);
+
+  --red: #d93036;
+  --orange: #c4570a;
+  --green: #1f8a4c;
+
+  --shadow-elevated: 0 0 0 var(--hairline) rgb(0 0 0 / 0.06), 0 2px 6px rgb(0 0 0 / 0.05),
+    0 12px 32px rgb(0 0 0 / 0.1);
+  --shadow-card: 0 0 0 var(--hairline) rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.05);
+  --material-hud: rgb(250 250 252 / 0.72);
+}
+
+/* Dark theme: values shared by the explicit attribute and the system preference */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #1c1c1e;
+  --bg-surface: #242426;
+  --bg-elevated: #2c2c2e;
+  --bg-sidebar: #19191b;
+
+  --label-1: rgb(255 255 255 / 0.92);
+  --label-2: rgb(255 255 255 / 0.6);
+  --label-3: rgb(255 255 255 / 0.4);
+  --label-4: rgb(255 255 255 / 0.2);
+
+  --fill-1: rgb(255 255 255 / 0.06);
+  --fill-2: rgb(255 255 255 / 0.1);
+  --fill-3: rgb(255 255 255 / 0.14);
+  --separator: rgb(255 255 255 / 0.1);
+  --outline-thumb: rgb(255 255 255 / 0.14);
+
+  --accent: var(--accent-dark);
+  --accent-hover: #5c9dff;
+  --on-accent: #ffffff;
+  --accent-soft: rgb(61 139 255 / 0.18);
+
+  --red: #ff6166;
+  --orange: #ff9f45;
+  --green: #3ccf7f;
+
+  --shadow-elevated: 0 0 0 var(--hairline) rgb(255 255 255 / 0.1), 0 16px 40px rgb(0 0 0 / 0.5);
+  --shadow-card: 0 0 0 var(--hairline) rgb(255 255 255 / 0.08);
+  --material-hud: rgb(40 40 42 / 0.7);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg-canvas: #1c1c1e;
+    --bg-surface: #242426;
+    --bg-elevated: #2c2c2e;
+    --bg-sidebar: #19191b;
+    --label-1: rgb(255 255 255 / 0.92);
+    --label-2: rgb(255 255 255 / 0.6);
+    --label-3: rgb(255 255 255 / 0.4);
+    --label-4: rgb(255 255 255 / 0.2);
+    --fill-1: rgb(255 255 255 / 0.06);
+    --fill-2: rgb(255 255 255 / 0.1);
+    --fill-3: rgb(255 255 255 / 0.14);
+    --separator: rgb(255 255 255 / 0.1);
+    --outline-thumb: rgb(255 255 255 / 0.14);
+    --accent: var(--accent-dark);
+    --accent-hover: #5c9dff;
+    --on-accent: #ffffff;
+    --accent-soft: rgb(61 139 255 / 0.18);
+    --red: #ff6166;
+    --orange: #ff9f45;
+    --green: #3ccf7f;
+    --shadow-elevated: 0 0 0 var(--hairline) rgb(255 255 255 / 0.1), 0 16px 40px rgb(0 0 0 / 0.5);
+    --shadow-card: 0 0 0 var(--hairline) rgb(255 255 255 / 0.08);
+    --material-hud: rgb(40 40 42 / 0.7);
+  }
+}
+
+:root {
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* Language-specific type adjustments */
+:lang(ja) {
+  --font-ui: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", "Hiragino Sans", "Yu Gothic UI",
+    Meiryo, "Noto Sans CJK JP", sans-serif;
+}
+:lang(ko) {
+  --font-ui: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic",
+    "Noto Sans CJK KR", sans-serif;
+}
+:lang(zh-TW), :lang(zh-HK) {
+  --font-ui: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", "PingFang TC", "Microsoft JhengHei UI",
+    "Noto Sans CJK TC", sans-serif;
+}
+:lang(zh), :lang(ja), :lang(ko) {
+  --tracking-tight: 0;
+  --tracking-tighter: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 1ms;
+    --dur-base: 120ms;
+    --dur-slow: 160ms;
+    --ease-spring: var(--ease-out);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root { --material-hud: var(--bg-elevated); }
+}

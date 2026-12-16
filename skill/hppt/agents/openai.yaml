@@ -1,0 +1,7 @@
+# Codex skill metadata (read by Codex only; Claude ignores this file).
+interface:
+  display_name: "HPPT presentations"
+  short_description: "Make offline HTML slide decks with speaker notes, packed as .hppt"
+  default_prompt: "Use $hppt to turn this material into a 10-minute presentation deck."
+policy:
+  allow_implicit_invocation: true

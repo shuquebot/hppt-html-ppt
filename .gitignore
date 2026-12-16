@@ -1,0 +1,23 @@
+node_modules/
+dist/
+target/
+.DS_Store
+*.log
+.vite/
+apps/desktop/src-tauri/gen/schemas/
+.worktrees/
+__pycache__/
+
+# Local development and signing material
+/.macos-signing/
+*.p12
+*.p8
+*.pfx
+*.key
+*.pem
+*.certSigningRequest
+.env
+.env.*
+/spikes/
+# Local video masters
+/*.mp4
