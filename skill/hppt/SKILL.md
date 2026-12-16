@@ -6,7 +6,7 @@ metadata:
   version: "1.0.0"
   protocol: "window.hppt v1"
   format: "hppt/1"
-  homepage: "https://hppt.dev"
+  homepage: "https://www.hppt.dev"
 ---
 English | [简体中文](SKILL.zh-CN.md)
 

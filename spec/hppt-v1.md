@@ -4,7 +4,7 @@ English | [简体中文](hppt-v1.zh-CN.md)
 
 - **Status:** Draft
 - **License:** MIT (see [License](#11-license))
-- **Home:** https://hppt.dev
+- **Home:** https://www.hppt.dev
 
 HPPT lets anyone make a presentation as a single HTML file — by hand or with an AI assistant — and play it reliably: in an ordinary browser with the arrow keys, or in an HPPT player with a presenter view, speaker notes, a timer and a second screen.
 

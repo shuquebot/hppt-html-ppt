@@ -5,7 +5,7 @@ type: software
 authors:
   - name: "HPPT contributors"
 license: MIT
-url: "https://hppt.dev"
+url: "https://www.hppt.dev"
 repository-code: "https://github.com/shuquebot/hppt-html-ppt"
 keywords:
   - HTML presentations
