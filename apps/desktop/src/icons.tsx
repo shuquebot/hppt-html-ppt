@@ -185,3 +185,7 @@ export const SwapIcon = (p: IconProps) => (
     <path d="M16.25 13H4.75M7.75 10l-3 3 3 3" />
   </Icon>
 )
+
+export const EditIcon = (p: IconProps) => (
+  <Icon {...p}><path d="m3 17 4-1 10-10-3-3L4 13l-1 4ZM12 5l3 3" /></Icon>
+)

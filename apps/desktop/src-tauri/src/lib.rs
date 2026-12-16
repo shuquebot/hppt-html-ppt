@@ -2,8 +2,10 @@
 
 mod audio;
 mod deck;
+mod edits;
 #[cfg(target_os = "macos")]
 mod macos;
+mod media;
 mod package;
 mod power;
 mod remote;
@@ -114,11 +116,10 @@ fn inspect_paths(paths: Vec<String>) -> (Vec<DeckFile>, usize) {
 
 /// Whether a package is encrypted, judged from its manifest only.
 fn is_encrypted(path: &Path, len: u64) -> bool {
-    len <= deck::MAX_PACKAGE + 64 * 1024
-        && std::fs::read(path).ok().and_then(|b| package::peek_format(&b)).as_deref() == Some(package::ENCRYPTED_FORMAT)
+    len <= deck::MAX_PACKAGE + 64 * 1024 && media::peek(path).as_deref() == Some(package::ENCRYPTED_FORMAT)
 }
 
-/// Loads a deck into memory and returns the id used to serve it to the presentation frame.
+/// Loads the document and registers file-backed media for the presentation frame.
 /// Runs off the main thread: verifying and decrypting can take a moment.
 #[tauri::command(async)]
 fn open_deck(
@@ -127,7 +128,7 @@ fn open_deck(
     store: tauri::State<'_, deck::DeckStore>,
 ) -> Result<deck::DeckInfo, deck::DeckError> {
     let deck = deck::read_deck(Path::new(&path), password.as_deref())?;
-    let id = store.insert(deck.html);
+    let id = store.put(deck::inject_bridge(&deck.html), deck.assets);
     Ok(deck::DeckInfo {
         id,
         kind: deck.kind,
@@ -140,7 +141,7 @@ fn open_deck(
 #[derive(serde::Deserialize, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 enum ExportFormat {
-    /// An `hppt/1` package, encrypted when a password is given.
+    /// A media-aware package, or encrypted v1 when a password is given.
     Hppt,
     /// The deck's single HTML file.
     Html,
@@ -156,50 +157,47 @@ fn export_deck(
     format: ExportFormat,
     password: Option<String>,
 ) -> Result<(), deck::DeckError> {
-    let (html, manifest) = match (path, html) {
+    let (html, manifest, mut assets, cover) = match (path, html) {
         (Some(path), _) => {
             let deck = deck::read_deck(Path::new(&path), source_password.as_deref())?;
             let stem = Path::new(&path).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
             let manifest = deck.manifest.unwrap_or_else(|| package::manifest_for_html(&deck.html, &stem));
-            (deck.html, manifest)
+            (deck.html, manifest, deck.assets, deck.cover)
         }
         (None, Some(html)) => {
             let manifest = package::manifest_for_html(html.as_bytes(), "HPPT");
-            (html.into_bytes(), manifest)
+            (html.into_bytes(), manifest, media::Assets::new(), None)
         }
         (None, None) => return Err(deck::DeckError::new("not_found", "no source")),
     };
-    let bytes = match format {
-        ExportFormat::Html => html,
-        ExportFormat::Hppt => {
-            let package = package::write_package(&html, &manifest)?;
-            match password.as_deref().filter(|p| !p.is_empty()) {
-                Some(password) => package::encrypt(&package, password)?,
-                None => package,
+    let html = media::separate(html, &mut assets)?;
+    edits::atomic(Path::new(&dest), |out| match format {
+        ExportFormat::Html => media::write_html(out, &html, &assets),
+        ExportFormat::Hppt => match password.as_deref().filter(|s| !s.is_empty()) {
+            None => media::write_package(out, &html, manifest, cover.as_deref(), &assets),
+            Some(password) => {
+                use std::io::Write;
+                let inline = media::legacy_html(&html, &assets)?;
+                let package = package::write_with_cover(&inline, &manifest, cover.as_deref())?;
+                let encrypted = package::encrypt(&package, password)?;
+                out.write_all(&encrypted).map_err(media::failed)
             }
-        }
-    };
-    write_atomically(Path::new(&dest), &bytes).map_err(|e| deck::DeckError::new("write_failed", e.to_string()))
-}
-
-/// Writes through a temporary file in the same folder, so a failed export never
-/// leaves a half-written file in place of an existing one.
-fn write_atomically(dest: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let name = dest.file_name().ok_or_else(|| std::io::Error::other("no file name"))?;
-    let temp = dest.with_file_name(format!(".{}.hppt-tmp", name.to_string_lossy()));
-    std::fs::write(&temp, bytes)?;
-    std::fs::rename(&temp, dest).inspect_err(|_| {
-        let _ = std::fs::remove_file(&temp);
+        },
     })
 }
 
 /// Loads deck HTML supplied by the interface itself, such as the bundled sample deck.
 #[tauri::command]
-fn open_deck_source(html: String, store: tauri::State<'_, deck::DeckStore>) -> Result<deck::DeckInfo, deck::DeckError> {
+fn open_deck_source(
+    html: String,
+    asset_id: Option<String>,
+    store: tauri::State<'_, deck::DeckStore>,
+) -> Result<deck::DeckInfo, deck::DeckError> {
     if html.len() as u64 > 16 * 1024 * 1024 {
         return Err(deck::DeckError { code: "too_large", detail: String::new() });
     }
-    let id = store.insert(html.into_bytes());
+    let assets = asset_id.map(|id| store.assets(&id)).transpose()?.unwrap_or_default();
+    let id = store.put(deck::inject_bridge(html.as_bytes()), assets);
     Ok(deck::DeckInfo { id, kind: DeckKind::Html, manifest: None, encrypted: false, missing: Vec::new() })
 }
 
@@ -310,6 +308,9 @@ pub fn run() {
             open_deck,
             open_deck_source,
             export_deck,
+            edits::begin_edit,
+            edits::add_media,
+            edits::save_edit,
             close_deck,
             take_launch_paths,
             thumbs::deck_thumbnail,

@@ -36,6 +36,12 @@ We wanted a file that could travel from a laptop to a conference room without an
 
 The phone remote is optional. Use a trusted network. It sends speaker notes and commands over local HTTP and WebSocket. Closing the panel keeps the connection alive. **Stop remote** ends it. See [security and privacy](SECURITY.md).
 
+## Editing and packaging
+
+Right-click a deck in the library to edit it. Select text in the preview, replace an image, video or audio track, or change the background and music for one slide or the whole deck. Undo, redo, save and save as are available. Script-generated content, canvas graphics and 3D scenes still require source edits.
+
+The first save of an HTML or ZIP import creates a `.hppt` file and keeps the original. Images, video and audio can live inside the package as separate assets. Share one file. [hppt/2 packages](spec/hppt-v2.md) with separate media require HPPT 0.2.0 or later. Password-protected exports use the previous format with a 16 MiB limit on HTML including embedded media.
+
 ## Make an HTML deck
 
 Open **Skill help** to copy instructions into your AI assistant, or use the [HPPT skill](skill/hppt/) and [starter HTML](skill/hppt/assets/template.html). Keep media and scripts inside the file. The player tries to recognize existing HTML slides. For reliable navigation, declare the steps with [window.hppt](spec/hppt-v1.md) and implement `goto(index)` so a jump works in either direction.

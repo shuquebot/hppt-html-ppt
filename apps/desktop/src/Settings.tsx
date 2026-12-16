@@ -23,7 +23,7 @@ import {
 
 type Tab = 'general' | 'audio' | 'help' | 'about'
 
-const VERSION = '0.1.0'
+const VERSION = '0.2.0'
 
 export function Settings({ onClose, onSample }: { onClose: () => void; onSample: () => void }) {
   const { t } = usePrefs()

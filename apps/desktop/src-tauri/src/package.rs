@@ -65,7 +65,12 @@ pub fn manifest_for_html(html: &[u8], fallback_title: &str) -> Value {
 
 /// Writes an `hppt/1` package. `manifest` supplies the descriptive fields; `format`,
 /// `entry` and `files` are always set here so the package is internally consistent.
+#[cfg(test)]
 pub fn write_package(html: &[u8], manifest: &Value) -> Result<Vec<u8>, DeckError> {
+    write_with_cover(html, manifest, None)
+}
+
+pub(crate) fn write_with_cover(html: &[u8], manifest: &Value, cover: Option<&[u8]>) -> Result<Vec<u8>, DeckError> {
     if html.len() as u64 > MAX_HTML {
         return Err(DeckError::new("too_large", format!("{} bytes", html.len())));
     }
@@ -75,6 +80,9 @@ pub fn write_package(html: &[u8], manifest: &Value) -> Result<Vec<u8>, DeckError
     manifest.entry("protocol").or_insert(json!(1));
     manifest.insert("files".into(), json!({ "index.html": file_entry(html) }));
 
+    if let Some(png) = cover {
+        manifest["files"]["cover.png"] = file_entry(png);
+    }
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let deflated = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
     let manifest = serde_json::to_vec_pretty(&Value::Object(manifest)).map_err(internal)?;
@@ -82,6 +90,10 @@ pub fn write_package(html: &[u8], manifest: &Value) -> Result<Vec<u8>, DeckError
     zip.write_all(&manifest).map_err(internal)?;
     zip.start_file("index.html", deflated).map_err(internal)?;
     zip.write_all(html).map_err(internal)?;
+    if let Some(png) = cover {
+        zip.start_file("cover.png", deflated).map_err(internal)?;
+        zip.write_all(png).map_err(internal)?;
+    }
     let bytes = zip.finish().map_err(internal)?.into_inner();
     if bytes.len() as u64 > MAX_PACKAGE {
         return Err(DeckError::new("too_large", format!("{} bytes", bytes.len())));
@@ -223,7 +235,7 @@ fn read_bounded(archive: &mut zip::ZipArchive<Cursor<&[u8]>>, index: usize, limi
     Ok(data)
 }
 
-fn file_entry(bytes: &[u8]) -> Value {
+pub(crate) fn file_entry(bytes: &[u8]) -> Value {
     json!({ "bytes": bytes.len(), "sha256": hex(&Sha256::digest(bytes)) })
 }
 
