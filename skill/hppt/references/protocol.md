@@ -2,7 +2,7 @@ English | [简体中文](protocol.zh-CN.md)
 
 # Protocol reference
 
-A condensed version of the HPPT deck protocol and package format, version 1, for deck authors. The full specification is `spec/hppt-v1.md` in the HPPT repository (https://hppt.dev).
+A condensed version of the HPPT deck protocol and package format, version 1, for deck authors. The full specification is `spec/hppt-v1.md` in the HPPT repository (https://www.hppt.dev).
 
 ## 1. The protocol object
 

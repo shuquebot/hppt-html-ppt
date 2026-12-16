@@ -2,7 +2,7 @@
 
 # 协议参考
 
-面向稿件作者的 HPPT 翻页协议与包格式第 1 版精简说明。完整规范见 HPPT 仓库中的 `spec/hppt-v1.md`（https://hppt.dev）。
+面向稿件作者的 HPPT 翻页协议与包格式第 1 版精简说明。完整规范见 HPPT 仓库中的 `spec/hppt-v1.md`（https://www.hppt.dev）。
 
 ## 1. 协议对象
 

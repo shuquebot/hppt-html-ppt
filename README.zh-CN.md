@@ -4,7 +4,7 @@
 
 HPPT 是一款适用于 **macOS 和 Windows** 的开源 HTML 演示播放器。一份 HTML 文件可以包含可旋转的 3D 模型、动态图表和逐步揭示的内容。观众看演示，演讲者看备注、下一步和计时器。键盘、翻页笔和同一局域网里的手机都能控制放映。
 
-[官网](https://hppt.dev) · [制作演示稿的 Skill](skill/hppt/SKILL.zh-CN.md) · [稿件协议](spec/hppt-v1.zh-CN.md) · [反馈问题](https://github.com/shuquebot/hppt-html-ppt/issues/new/choose) · [MIT 许可](LICENSE)
+**官网 · [www.hppt.dev](https://www.hppt.dev)** · [制作演示稿的 Skill](skill/hppt/SKILL.zh-CN.md) · [稿件协议](spec/hppt-v1.zh-CN.md) · [反馈问题](https://github.com/shuquebot/hppt-html-ppt/issues/new/choose) · [MIT 许可](LICENSE)
 
 [![下载 macOS 通用版](docs/images/download-macos.svg)](https://github.com/shuquebot/hppt-html-ppt/releases/latest/download/HPPT-macOS-Universal.dmg) [![下载 Windows x64 版](docs/images/download-windows.svg)](https://github.com/shuquebot/hppt-html-ppt/releases/latest/download/HPPT-Windows-x64-Setup.exe)
 

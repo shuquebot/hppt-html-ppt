@@ -2,7 +2,7 @@
   "name": "hppt",
   "license": "MIT",
   "description": "Offline HTML presentation player with speaker notes, dual screens and a phone remote for macOS and Windows",
-  "homepage": "https://hppt.dev",
+  "homepage": "https://www.hppt.dev",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/shuquebot/hppt-html-ppt.git"

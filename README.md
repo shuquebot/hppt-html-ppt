@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 HPPT plays interactive HTML slides on **macOS and Windows**. Put a live 3D model, animated chart or a sequence of reveals in one HTML file. The audience sees the presentation while you see your notes, the next step and a timer. Use a keyboard, a clicker or a phone on the same local network.
 
-[Website](https://hppt.dev) · [Authoring skill](skill/hppt/SKILL.md) · [Deck protocol](spec/hppt-v1.md) · [Report a bug](https://github.com/shuquebot/hppt-html-ppt/issues/new/choose) · [MIT](LICENSE)
+**Official website · [www.hppt.dev](https://www.hppt.dev)** · [Authoring skill](skill/hppt/SKILL.md) · [Deck protocol](spec/hppt-v1.md) · [Report a bug](https://github.com/shuquebot/hppt-html-ppt/issues/new/choose) · [MIT](LICENSE)
 
 [![Download for macOS Universal](docs/images/download-macos.svg)](https://github.com/shuquebot/hppt-html-ppt/releases/latest/download/HPPT-macOS-Universal.dmg) [![Download for Windows x64](docs/images/download-windows.svg)](https://github.com/shuquebot/hppt-html-ppt/releases/latest/download/HPPT-Windows-x64-Setup.exe)
 
