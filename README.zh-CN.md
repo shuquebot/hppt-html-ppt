@@ -6,9 +6,9 @@ HPPT 是一款适用于 **macOS 和 Windows** 的开源 HTML 演示播放器。�
 
 [官网](https://hppt.dev) · [制作演示稿的 Skill](skill/hppt/SKILL.zh-CN.md) · [稿件协议](spec/hppt-v1.zh-CN.md) · [反馈问题](https://github.com/shuquebot/hppt-html-ppt/issues/new/choose) · [MIT 许可](LICENSE)
 
-**[Windows x64 ↓](https://github.com/shuquebot/hppt-html-ppt/releases/latest/download/HPPT-Windows-x64-Setup.exe)**　·　**[macOS · 通用版](https://github.com/shuquebot/hppt-html-ppt/releases/latest)**　·　[版本说明与 SHA-256](https://github.com/shuquebot/hppt-html-ppt/releases/latest)
+[![下载 macOS 通用版](docs/images/download-macos.svg)](https://github.com/shuquebot/hppt-html-ppt/releases/latest/download/HPPT-macOS-Universal.dmg) [![下载 Windows x64 版](docs/images/download-windows.svg)](https://github.com/shuquebot/hppt-html-ppt/releases/latest/download/HPPT-Windows-x64-Setup.exe)
 
-Windows 安装包暂未签名，系统可能提示发布者未知。请核对校验值。Mac 版支持 Apple 芯片和 Intel，仅在 Apple 公证通过后提供下载。
+Mac 版已签名并通过 Apple 公证，支持 Apple 芯片和 Intel。Windows 版暂未签名，系统可能显示「未知发布者」。安装前请[核对 SHA-256](https://github.com/shuquebot/hppt-html-ppt/releases/latest)。
 
 ![HPPT 彩排控台，左侧是可旋转的星球，右侧是下一步和演讲备注，底部是步骤缩略图](docs/images/presenter-zh-CN.jpg)
 

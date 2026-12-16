@@ -6,9 +6,9 @@ HPPT plays interactive HTML slides on **macOS and Windows**. Put a live 3D model
 
 [Website](https://hppt.dev) · [Authoring skill](skill/hppt/SKILL.md) · [Deck protocol](spec/hppt-v1.md) · [Report a bug](https://github.com/shuquebot/hppt-html-ppt/issues/new/choose) · [MIT](LICENSE)
 
-**[Windows x64 ↓](https://github.com/shuquebot/hppt-html-ppt/releases/latest/download/HPPT-Windows-x64-Setup.exe)** · **[macOS · Universal](https://github.com/shuquebot/hppt-html-ppt/releases/latest)** · [Release notes and SHA-256](https://github.com/shuquebot/hppt-html-ppt/releases/latest)
+[![Download for macOS Universal](docs/images/download-macos.svg)](https://github.com/shuquebot/hppt-html-ppt/releases/latest/download/HPPT-macOS-Universal.dmg) [![Download for Windows x64](docs/images/download-windows.svg)](https://github.com/shuquebot/hppt-html-ppt/releases/latest/download/HPPT-Windows-x64-Setup.exe)
 
-The Windows installer is unsigned. Windows may show an unknown publisher warning. Verify the checksum before installation. The universal Mac build supports Apple silicon and Intel and is posted after Apple notarization.
+The signed and notarized Mac build supports Apple silicon and Intel. The Windows build is unsigned and may show an unknown publisher warning. [Check the SHA-256 digest](https://github.com/shuquebot/hppt-html-ppt/releases/latest) before installing.
 
 ![HPPT rehearsal view showing a rotating planet, next step, private notes and the step filmstrip](docs/images/presenter-en.jpg)
 

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="170" height="40" viewBox="0 0 170 40">
+  <title>Download HPPT for macOS Universal</title>
+  <rect x=".5" y=".5" width="169" height="39" rx="9" fill="#222830" stroke="#8294b0" stroke-opacity=".5"/>
+  <path d="M22 11v12m-5-5 5 5 5-5m-13 6v4h16v-4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#fff">
+    <text x="41" y="25" font-size="15" font-weight="bold">macOS</text>
+    <text x="100" y="24.5" font-size="12" opacity=".88">Universal</text>
+  </g>
+</svg>
