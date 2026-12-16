@@ -6,6 +6,10 @@ HPPT 是一款适用于 **macOS 和 Windows** 的开源 HTML 演示播放器。�
 
 [官网](https://hppt.dev) · [制作演示稿的 Skill](skill/hppt/SKILL.zh-CN.md) · [稿件协议](spec/hppt-v1.zh-CN.md) · [反馈问题](https://github.com/shuquebot/hppt-html-ppt/issues/new/choose) · [MIT 许可](LICENSE)
 
+[![下载 macOS 通用版](docs/images/download-macos.svg)](https://github.com/shuquebot/hppt-html-ppt/releases/latest/download/HPPT-macOS-Universal.dmg) [![下载 Windows x64 版](docs/images/download-windows.svg)](https://github.com/shuquebot/hppt-html-ppt/releases/latest/download/HPPT-Windows-x64-Setup.exe)
+
+Mac 版已签名并通过 Apple 公证，支持 Apple 芯片和 Intel。Windows 版暂未签名，系统可能显示「未知发布者」。安装前请[核对 SHA-256](https://github.com/shuquebot/hppt-html-ppt/releases/latest)。
+
 ![HPPT 彩排控台，左侧是可旋转的星球，右侧是下一步和演讲备注，底部是步骤缩略图](docs/images/presenter-zh-CN.jpg)
 
 ## 为什么做 HPPT
@@ -18,7 +22,7 @@ HPPT 是一款适用于 **macOS 和 Windows** 的开源 HTML 演示播放器。�
 
 **用浏览器体验**　将[单文件示例](https://raw.githubusercontent.com/shuquebot/hppt-html-ppt/main/skill/hppt/assets/template.html)另存为 HTML 文件，在本地打开，按左右方向键切换步骤。也可以[下载源码 ZIP](https://github.com/shuquebot/hppt-html-ppt/archive/refs/heads/main.zip)，解压后直接打开 `runtime/example.html`，保留同目录下的脚本。
 
-**用桌面播放器体验**　首个公开预览版提供源码。按[下方步骤](#从源码运行)启动后，点击「体验 3D 示例」。拖动星球、切换光照，再点缩略图回到任意一步。接入第二块屏幕后，先选观众屏再放映。单屏放映时按 **X** 可进入彩排。
+**用桌面播放器体验**　安装 HPPT 或[从源码运行](#从源码运行)后，点击「体验 3D 示例」。拖动星球、切换光照，再点缩略图回到任意一步。接入第二块屏幕后，先选观众屏再放映。单屏放映时按 **X** 可进入彩排。
 
 | 演讲时想做的事 | 操作 |
 |---|---|

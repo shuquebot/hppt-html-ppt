@@ -6,6 +6,10 @@ HPPT plays interactive HTML slides on **macOS and Windows**. Put a live 3D model
 
 [Website](https://hppt.dev) · [Authoring skill](skill/hppt/SKILL.md) · [Deck protocol](spec/hppt-v1.md) · [Report a bug](https://github.com/shuquebot/hppt-html-ppt/issues/new/choose) · [MIT](LICENSE)
 
+[![Download for macOS Universal](docs/images/download-macos.svg)](https://github.com/shuquebot/hppt-html-ppt/releases/latest/download/HPPT-macOS-Universal.dmg) [![Download for Windows x64](docs/images/download-windows.svg)](https://github.com/shuquebot/hppt-html-ppt/releases/latest/download/HPPT-Windows-x64-Setup.exe)
+
+The signed and notarized Mac build supports Apple silicon and Intel. The Windows build is unsigned and may show an unknown publisher warning. [Check the SHA-256 digest](https://github.com/shuquebot/hppt-html-ppt/releases/latest) before installing.
+
 ![HPPT rehearsal view showing a rotating planet, next step, private notes and the step filmstrip](docs/images/presenter-en.jpg)
 
 ## Why we built HPPT
@@ -18,7 +22,7 @@ We wanted a file that could travel from a laptop to a conference room without an
 
 **In a browser** — Download the [single-file starter deck](https://raw.githubusercontent.com/shuquebot/hppt-html-ppt/main/skill/hppt/assets/template.html) and open the saved HTML file locally. Use the arrow keys to step through it. You can also [download the source ZIP](https://github.com/shuquebot/hppt-html-ppt/archive/refs/heads/main.zip) and open `runtime/example.html` beside its script.
 
-**In the desktop player** — This first public preview is distributed as source. Follow the [build instructions](#run-from-source), then choose **Try the 3D demo**. Drag the planet, step through the lighting changes and jump back using the filmstrip. With a second display connected, choose the audience screen before you start. On one display press **X** to rehearse.
+**In the desktop player** — Install HPPT or [build it locally](#run-from-source), then choose **Try the 3D demo**. Drag the planet, step through the lighting changes and jump back using the filmstrip. With a second display connected, choose the audience screen before you start. On one display press **X** to rehearse.
 
 | During a talk | Controls |
 |---|---|

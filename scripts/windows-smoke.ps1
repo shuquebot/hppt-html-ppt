@@ -1,6 +1,7 @@
 # CI smoke test for the bundled app executable. Only stop processes started here.
+param([string]$Executable = 'apps/desktop/src-tauri/target/debug/hppt-desktop.exe')
 $ErrorActionPreference = 'Stop'
-$binary = (Resolve-Path 'apps/desktop/src-tauri/target/debug/hppt-desktop.exe').Path
+$binary = (Resolve-Path -LiteralPath $Executable).Path
 $sample = Join-Path $env:RUNNER_TEMP '演示 01.html'
 Copy-Item 'skill/hppt/assets/template.html' $sample
 $first = Start-Process -FilePath $binary -PassThru

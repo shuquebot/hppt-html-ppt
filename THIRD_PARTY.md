@@ -8,7 +8,7 @@ English | [简体中文](THIRD_PARTY.zh-CN.md)
 
 ## Dependencies
 
-This release distributes source. The lockfiles identify third-party code fetched during a build. Run the following command with Python 3 and Cargo to produce a versioned inventory, including declared licenses and source links for build tools and all platforms.
+The release installers include `HPPT-NOTICES.txt` with license texts and versioned source links. The lockfiles identify third-party code fetched during a build. Run the following command with Python 3 and Cargo to produce a versioned inventory, including declared licenses and source links for build tools and all platforms.
 
 ```sh
 python3 scripts/licenses.py
