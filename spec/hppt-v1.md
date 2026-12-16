@@ -300,6 +300,8 @@ navigator.mediaDevices.getUserMedia({ audio: true })
 
 ### 7.3 Host requirements for the microphone
 
+> Implementation note for the desktop preview. The host WebView captures the selected input and streams it to the audience frame. Direct OS-level capture remains a draft requirement.
+
 - Hosts provide `getUserMedia` and `enumerateDevices` inside the sandbox themselves. The host captures the **microphone the user selected** natively and streams it into the sandbox as a standard `MediaStream`. Hosts MUST NOT change the operating system's default input device.
 - Real audio is provided only if the deck declared the permission and the user confirmed it before the presentation started. If a deck calls `getUserMedia` without declaring it, hosts SHOULD ask the user before presenting and tell the author to add the declaration.
 - Only the audience copy of the deck receives real audio. Previews and checks receive a silent track.
@@ -405,7 +407,7 @@ A fuller example built with the runtime is available as `runtime/example.html`.
 
 - A deck is untrusted code. Its safety rests on the sandbox and the policy in §6, not on the deck behaving well.
 - Checksums detect damage, not malicious authors. Hosts SHOULD show a deck's cover and information before going full screen, and SHOULD list any network requests that were blocked.
-- Microphone audio reaches a deck only after declaration and user confirmation, and cannot leave the sandbox, because the network is blocked and storage is not persistent.
+- Hosts MUST require both a declaration and user consent before supplying microphone audio. Restrict network and storage access and explain the risks of running third-party scripts.
 
 ---
 

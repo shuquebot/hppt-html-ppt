@@ -1,13 +1,27 @@
 {
   "name": "hppt",
-  "private": true,
   "license": "MIT",
-  "workspaces": ["packages/*", "apps/*"],
+  "description": "Offline HTML presentation player with speaker notes, dual screens and a phone remote for macOS and Windows",
+  "homepage": "https://hppt.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shuquebot/hppt-html-ppt.git"
+  },
+  "bugs": {
+    "url": "https://github.com/shuquebot/hppt-html-ppt/issues"
+  },
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "dev": "npm run tauri --workspace @hppt/desktop -- dev",
     "build": "npm run tauri --workspace @hppt/desktop -- build",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "check:docs": "node scripts/check-docs.mjs"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  }
 }

@@ -1,0 +1,18 @@
+name: Feature idea / 功能建议
+description: Describe a presentation workflow HPPT could improve / 介绍一个可以改进的演讲场景
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What were you trying to do? / 你想完成什么？
+      description: Please use fictional examples. 请勿提供私人稿件。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed experience / 希望怎样操作
+      description: Mention any workarounds and compatibility needs. 可以补充现有办法和兼容要求。
+    validations:
+      required: true

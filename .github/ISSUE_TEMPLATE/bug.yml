@@ -1,0 +1,40 @@
+name: Bug report / 问题反馈
+description: A reproducible problem playing a deck or using HPPT / 播放或使用问题
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security issue? [Report privately](https://github.com/shuquebot/hppt-html-ppt/security/advisories/new).
+        安全问题请私密报告。Do not upload private decks, pairing links, passwords or recordings. 请勿上传私人稿件、配对链接、密码或录音。
+  - type: input
+    id: environment
+    attributes:
+      label: HPPT version and operating system / 应用与系统版本
+      placeholder: e.g. commit ID, Windows 11, 150% scaling, two displays
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / 相关功能
+      options:
+        - Deck playback / 稿件播放
+        - Screens and presenter view / 多屏与控台
+        - Phone remote / 手机遥控
+        - Audio or microphone / 音频或麦克风
+        - Authoring and packaging / 制作与打包
+        - Build or other / 构建或其他
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      description: Include a minimal example with fictional content if useful. 可附虚构内容的最小示例。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual result / 预期与实际结果
+    validations:
+      required: true

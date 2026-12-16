@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use HPPT in research or documentation, please cite the project."
+title: "HPPT — Offline HTML presentation player"
+type: software
+authors:
+  - name: "HPPT contributors"
+license: MIT
+url: "https://hppt.dev"
+repository-code: "https://github.com/shuquebot/hppt-html-ppt"
+keywords:
+  - HTML presentations
+  - presenter view
+  - interactive slides
+  - offline presentations

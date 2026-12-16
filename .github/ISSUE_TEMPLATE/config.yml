@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security / 私密报告安全问题
+    url: https://github.com/shuquebot/hppt-html-ppt/security/advisories/new
+    about: Keep sensitive reports private / 请勿在公开议题里披露敏感细节
+  - name: Questions and examples / 使用答疑与作品分享
+    url: https://github.com/shuquebot/hppt-html-ppt/discussions
+    about: Ask a question or show a deck with fictional content / 提问或分享脱敏示例
