@@ -474,9 +474,9 @@ function tick(now){
 function schedule(){
   if(!raf&&!still()&&!document.hidden&&draw)raf=requestAnimationFrame(tick)
 }
-function go(step){
-  if(!Number.isInteger(step)||step<0||step>=chapters.length||index===step)return
-  const forward=step===index+1&&!still()
+function go(step,replay=false){
+  if(!Number.isInteger(step)||step<0||step>=chapters.length||(!replay&&index===step))return
+  const forward=(replay||step===index+1)&&!still()
   from=forward?current:null
   changed=performance.now()
   windPhase=0;windStart=changed/1000
@@ -492,7 +492,7 @@ function move(x,y){
   drag={x,y}
   render(time)
 }
-window.hppt={version:1,title,steps:chapters.map(([page],i)=>({page,title:script[i][0],note:script[i][4]})),goto:go}
+window.hppt={version:1,title,steps:chapters.map(([page],i)=>({page,title:script[i][0],note:script[i][4]})),goto:go,replay:()=>go(index,true)}
 caption(false)
 function init(){
   let canvas=$('#planet')

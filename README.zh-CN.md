@@ -27,7 +27,9 @@ Mac 版已签名并通过 Apple 公证，支持 Apple 芯片和 Intel。Windows 
 | 演讲时想做的事 | 操作 |
 |---|---|
 | 前进一步，包括页内动画 | → 或空格 |
-| 返回上一步 | ← |
+| 返回上一步 | ←。支持重播的稿件会重播入场动画，快速连翻时跳过。 |
+| 重播当前步骤 | 按 R，或点击控台的重播按钮 |
+| 改善高分屏上的 3D 流畅度 | 放映前在「高级设置」打开「3D 流畅优先」，降低兼容画布的渲染分辨率。 |
 | 缩放放映画面 | 按 + 或 −，也可以用控台的加减按钮。点击百分比恢复到 100%。固定画布放大后可拖动查看。 |
 | 跳到指定步骤 | 输入步骤编号后按回车 |
 | 切换下一位嘉宾的稿件 | 按 S，选择并确认稿件 |
@@ -45,13 +47,12 @@ Mac 版已签名并通过 Apple 公证，支持 Apple 芯片和 Intel。Windows 
 
 ## 制作 HTML 演示稿
 
-从「Skill 帮助」复制制作要求发给 AI 助手，也可以直接使用 [HPPT Skill](skill/hppt/SKILL.zh-CN.md) 和 [HTML 模板](skill/hppt/assets/template.html)。将图片、音视频和脚本放进文件。播放器会尝试识别已有 HTML 稿件。为了让跳转和回退都能准确还原动画状态，建议通过 [window.hppt 协议](spec/hppt-v1.zh-CN.md) 声明步骤并实现 `goto(index)`。
+从「Skill 帮助」复制制作要求发给 AI 助手，也可以直接使用 [HPPT Skill](skill/hppt/SKILL.zh-CN.md) 和 [HTML 模板](skill/hppt/assets/template.html)。以 `index.html` 为入口，样式和脚本分别放在 `css/` 与 `js/`，图片和音视频独立存放在 `assets/` 下，通过静态相对路径引用。打包工程内容为 ZIP 后用 HPPT 打开。播放器会尝试识别已有 HTML 稿件。为了让跳转和回退都能准确还原动画状态，建议通过 [window.hppt 协议](spec/hppt-v1.zh-CN.md) 声明步骤并实现 `goto(index)`。
 
-使用 Python 3.9 或更新版本检查文件，按需打包。
+使用 Python 3.9 或更新版本检查工程目录。旧版 `pack.py` 会把素材转为 Base64，仅适合明确需要 `hppt/1` 的场景。
 
 ```sh
-python3 skill/hppt/scripts/check.py talk.html
-python3 skill/hppt/scripts/pack.py talk.html
+python3 skill/hppt/scripts/check.py talk/
 ```
 
 播放器支持 HTML、符合要求的 ZIP 文件夹，以及普通或加密的 `.hppt` 包。暂不直接支持 PowerPoint 的 `.ppt` 和 `.pptx` 文件。放映无需接入大模型。

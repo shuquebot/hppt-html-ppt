@@ -10,8 +10,8 @@
 //! - phone → host: `{type:"pair", code}`, `{type:"hello", secret}`, `{type:"ping"}`,
 //!   and commands `{op:"next"|"prev"|"goto"|"black"|"white", from, index?, seq}`.
 //! - host → phone: `{type:"paired", secret}`, `{type:"error", code, left?}`, `{type:"pong"}`,
-//!   `{type:"bye"}` and `{type:"state", title, step, total, page, pages, note, nextTitle,
-//!   elapsedMs, paused, blank}` where `step` is the zero-based step index.
+//!   `{type:"received", seq}`, `{type:"bye"}` and `{type:"state", title, step, total, page, pages, note, nextTitle,
+//!   elapsedMs, paused, blank, rejected?}` where `step` is the zero-based step index.
 
 use std::collections::{HashMap, VecDeque};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -24,6 +24,7 @@ use axum::extract::{ConnectInfo, Path, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use axum::serve::ListenerExt;
 use axum::Router;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -500,6 +501,10 @@ impl Server {
             Err(_) => tokio::net::TcpListener::bind((bind, 0)).await?,
         };
         let port = listener.local_addr()?.port();
+        // Deliver small command receipts and subsequent state updates immediately.
+        let listener = listener.tap_io(|stream| {
+            let _ = stream.set_nodelay(true);
+        });
         let (shutdown, _) = watch::channel(false);
         let shared = Arc::new(Shared { hub: Mutex::new(Hub::new()), sink, shutdown, hosts, port });
         let app = Router::new()
@@ -667,6 +672,12 @@ fn handle_text(shared: &Shared, id: u64, may_pair: bool, raw: &str) -> (Vec<Mess
         if let Some(cmd) = hub.command(&secret, cmd) {
             drop(hub);
             (shared.sink)(EVENT_COMMAND, serde_json::to_value(&cmd).unwrap_or(Value::Null));
+            return (vec![text(&json!({ "type": "received", "seq": seq }))], false);
+        } else if let Some(state) = &hub.state {
+            // Let this phone recover immediately after a stale or duplicate tap.
+            let mut response = state_message(state);
+            response["rejected"] = json!(seq);
+            return (vec![text(&response)], false);
         }
         return (vec![], false);
     }
@@ -1269,6 +1280,7 @@ mod tests {
         assert_eq!((first["type"].as_str(), first["step"].as_u64()), (Some("state"), Some(3)));
 
         send(&mut phone, json!({ "op": "next", "from": 3, "seq": 1 })).await;
+        assert_eq!(recv(&mut phone).await.unwrap(), json!({ "type": "received", "seq": 1 }));
         let command = wait_for_command(&events).await.expect("command emitted");
         assert_eq!(command, json!({ "op": "next", "from": 3 }));
 
@@ -1294,6 +1306,13 @@ mod tests {
         events.lock().unwrap().clear();
         send(&mut again, json!({ "op": "next", "from": 3, "seq": 1 })).await;
         send(&mut again, json!({ "op": "black", "from": 4, "seq": 1 })).await;
+        // A stale command with a fresh sequence is corrected too.
+        send(&mut again, json!({ "op": "next", "from": 3, "seq": 2 })).await;
+        for seq in [1, 1, 2] {
+            let correction = recv(&mut again).await.unwrap();
+            assert_eq!(correction["rejected"], seq);
+            assert_eq!(correction["step"], 4);
+        }
         assert!(wait_for_command(&events).await.is_none());
 
         // Stopping revokes everything.

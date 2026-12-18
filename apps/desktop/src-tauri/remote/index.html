@@ -255,6 +255,8 @@
       full: 'Three phones are already connected. Disconnect one, then try again.',
       busy: 'The computer is busy. Try again in a moment.',
       reconnecting: 'Reconnecting…',
+      syncing: 'Sending…',
+      received: 'Received',
       notes: 'Notes',
       noNotes: 'No notes for this step.',
       upNext: 'Up next',
@@ -283,6 +285,8 @@
       full: '已有 3 部手机连接。请先断开一部，再重试。',
       busy: '电脑暂时繁忙，请稍后重试。',
       reconnecting: '正在重新连接…',
+      syncing: '发送中…',
+      received: '已收到',
       notes: '备注',
       noNotes: '此步没有备注。',
       upNext: '接下来',
@@ -345,7 +349,7 @@
   const SEQ_KEY = 'hppt.remote.seq';
   const PING_MS = 5000;
   const DEAD_MS = 12000;
-  const SETTLE_MS = 1500;
+  const CONFIRM_MS = 5000;
 
   let ws = null;
   let secret = sessionStorage.getItem(SECRET_KEY);
@@ -356,13 +360,20 @@
   let attempt = 0;
   let retryTimer = 0;
   let pingTimer = 0;
-  let settleTimer = 0;
+  let confirmTimer = 0;
   let lastIn = 0;
   let state = null;
   let receivedAt = 0;
-  // The step the host will be at once our last command lands; sent as `from`.
-  let expected = null;
-  let blank = 'none';
+  // Only one command is in flight. A delayed state must never roll back
+  // the step used as the source of a later command.
+  let pending = null;
+  const queue = [];
+
+  function clearCommands() {
+    clearTimeout(confirmTimer);
+    pending = null;
+    queue.length = 0;
+  }
 
   function show(name) {
     for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
@@ -380,6 +391,8 @@
   }
 
   function forget() {
+    clearCommands();
+    state = null;
     secret = null;
     paired = false;
     sessionStorage.removeItem(SECRET_KEY);
@@ -409,6 +422,7 @@
       pingTimer = setInterval(heartbeat, PING_MS);
     };
     socket.onmessage = (event) => {
+      if (ws !== socket) return;
       lastIn = Date.now();
       let message;
       try {
@@ -437,6 +451,8 @@
   function drop(socket) {
     if (ws !== socket) return;
     ws = null;
+    clearCommands();
+    state = null;
     clearInterval(pingTimer);
     if (ended) return;
     if (secret) {
@@ -467,6 +483,12 @@
         keepAwake();
         render();
         break;
+      case 'received':
+        if (pending && m.seq === pending.seq) {
+          pending.received = true;
+          $('conn').textContent = S.received;
+        }
+        break;
       case 'state':
         state = {
           title: String(m.title || ''),
@@ -481,9 +503,18 @@
           blank: m.blank === 'black' || m.blank === 'white' ? m.blank : 'none',
         };
         receivedAt = Date.now();
-        expected = state.step;
-        blank = state.blank;
-        clearTimeout(settleTimer);
+        if (pending) {
+          if (m.rejected === pending.seq || pending.title !== state.title || pending.total !== state.total) {
+            clearCommands();
+          } else if (state.step === pending.step && state.blank === pending.blank) {
+            clearTimeout(confirmTimer);
+            pending = null;
+            dispatchNext();
+          } else if (state.step !== pending.from || state.blank !== pending.before) {
+            // A keyboard, another phone, or a jump took control.
+            clearCommands();
+          }
+        }
         render();
         break;
       case 'bye':
@@ -561,49 +592,77 @@
     }
   }
 
-  function command(op, extra) {
-    if (!paired) return;
-    seq += 1;
-    sessionStorage.setItem(SEQ_KEY, String(seq));
-    const from = expected ?? (state ? state.step : 0);
-    if (!send(Object.assign({ op, from, seq }, extra))) return;
+  function target(op, step, blank) {
+    if (op === 'black') return { step, blank: blank === 'black' ? 'none' : 'black' };
+    if (blank !== 'none') return { step, blank: 'none' };
+    return { step: step + (op === 'next' ? 1 : -1), blank };
+  }
+
+  function projected() {
+    return queue.reduce((pos, op) => target(op, pos.step, pos.blank), pending || state);
+  }
+
+  function command(op) {
+    if (!paired || !state || queue.length >= 6) return;
+    const pos = projected();
+    const next = target(op, pos.step, pos.blank);
+    if (next.step < 0 || next.step >= state.total) return;
+    queue.push(op);
     haptic();
-    // Track where the host will be, using the same rules as the host, so quick repeated
-    // taps each count once. A published state always corrects this.
-    if ((op === 'next' || op === 'prev') && state) {
-      if (blank !== 'none') blank = 'none';
-      else expected = op === 'next' ? Math.min(from + 1, Math.max(0, state.total - 1)) : Math.max(0, from - 1);
-    }
-    clearTimeout(settleTimer);
-    settleTimer = setTimeout(() => {
-      if (state) {
-        expected = state.step;
-        blank = state.blank;
-        render();
-      }
-    }, SETTLE_MS);
+    dispatchNext();
     render();
   }
 
-  $('next').addEventListener('click', () => command('next'));
-  $('prev').addEventListener('click', () => command('prev'));
+  function dispatchNext() {
+    if (pending || !queue.length || !paired || !state) return;
+    const op = queue.shift();
+    const from = state.step;
+    seq += 1;
+    sessionStorage.setItem(SEQ_KEY, String(seq));
+    if (!send({ op, from, seq })) return clearCommands();
+    pending = { ...target(op, from, state.blank), from, before: state.blank, seq,
+      title: state.title, total: state.total };
+    // Recover authoritative state on a stalled connection. Never resend a tap:
+    // it may already have been applied even if the response did not arrive.
+    confirmTimer = setTimeout(() => {
+      if (ws) {
+        const socket = ws;
+        socket.close();
+        drop(socket);
+      }
+    }, CONFIRM_MS);
+  }
+
+  // Fire on finger contact like keydown. Do not count the synthetic click
+  // that follows a touch twice. Mouse and assistive activation still use click.
+  for (const op of ['next', 'prev']) {
+    const button = $(op);
+    let touched = false;
+    button.addEventListener('pointerdown', (e) => {
+      touched = e.pointerType === 'touch';
+      if (touched && e.isPrimary && !button.disabled) command(op);
+    });
+    button.addEventListener('click', (e) => {
+      if (!touched || !e.detail) command(op);
+      touched = false;
+    });
+  }
   $('black').addEventListener('click', () => command('black'));
 
   // Decide who owns the entire gesture at touchstart. Scrollable notes keep
   // their native scrolling, even at the ends. Controls only respond to taps.
   let stroke = null;
-  let lastSwipe = -Infinity;
   function cancelStroke() {
     stroke = null;
   }
   document.addEventListener('touchstart', (e) => {
     cancelStroke();
     if (!screens.remote.contains(e.target) || e.target.closest('button') ||
-        e.touches.length !== 1 || !paired || !state || performance.now() - lastSwipe < 400) return;
+        e.touches.length !== 1 || !paired || !state) return;
     const notes = e.target.closest('#notes');
     if (notes && notes.scrollHeight > notes.clientHeight) return;
     const finger = e.touches[0];
-    stroke = { x: finger.clientX, y: finger.clientY, id: finger.identifier, state,
+    stroke = { x: finger.clientX, y: finger.clientY, id: finger.identifier, deck: state.title,
       threshold: Math.max(64, Math.min(88, innerHeight * 0.10)) };
   }, { passive: true });
   screens.remote.addEventListener('touchmove', (e) => {
@@ -615,12 +674,11 @@
     cancelStroke();
     const finger = e.changedTouches[0];
     if (!start || !finger || start.id !== finger.identifier || e.touches.length ||
-        !paired || start.state !== state) return;
+        !paired || !state || start.deck !== state.title) return;
     const dy = finger.clientY - start.y;
     const dx = finger.clientX - start.x;
     const op = dy > 0 ? 'next' : 'prev';
     if (Math.abs(dy) < start.threshold || Math.abs(dy) < 2 * Math.abs(dx) || $(op).disabled) return;
-    lastSwipe = performance.now();
     command(op);
   }, { passive: true });
   screens.remote.addEventListener('touchcancel', cancelStroke);
@@ -641,9 +699,9 @@
 
   function render() {
     screens.remote.classList.toggle('offline', !paired);
-    $('conn').textContent = paired ? '' : S.reconnecting;
+    $('conn').textContent = !paired ? S.reconnecting : pending?.received ? S.received : pending ? S.syncing : '';
     if (!state) {
-      $('next').disabled = $('prev').disabled = $('black').disabled = !paired;
+      $('next').disabled = $('prev').disabled = $('black').disabled = true;
       return;
     }
     const total = state.total;
@@ -658,14 +716,14 @@
       notes.dataset.step = String(state.step);
       notes.scrollTop = 0;
     }
-    const at = expected ?? state.step;
+    const { step: at, blank } = projected();
     const last = total > 0 && at >= total - 1;
     $('next-title').textContent = last ? S.lastStep : state.nextTitle;
     $('next').disabled = !paired || (last && blank === 'none');
     $('prev').disabled = !paired || (at <= 0 && blank === 'none');
     $('black').disabled = !paired;
-    $('black').textContent = state.blank === 'black' ? S.restore : S.black;
-    $('black').setAttribute('aria-pressed', String(state.blank === 'black'));
+    $('black').textContent = blank === 'black' ? S.restore : S.black;
+    $('black').setAttribute('aria-pressed', String(blank === 'black'));
     tick();
   }
 

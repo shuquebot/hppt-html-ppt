@@ -1,15 +1,30 @@
-## Delivery
+## Default deliverable — an editable offline project
 
-Deliver one offline HTML file with inline styles, scripts and media. Preserve the source language, facts and design. Avoid CDNs, remote fonts, APIs and persistent storage. Identify missing assets.
+Provide a project folder and a ZIP ready for HPPT. Include only the files and folders used. Preserve the original language, content, layout and effects. Unless I explicitly request a self-contained HTML file, never put images, audio or video in HTML, CSS, JS or JSON as Base64, data: URLs or long strings.
+
+talk/
+├── index.html                 Slides, steps, notes and runtime entry point
+├── css/theme.css              Typography, colors, layout and transitions
+├── js/scenes.js               Animation, 3D scenes and media controls
+├── assets/images/cover.webp   Images and posters
+├── assets/video/demo.mp4      Video
+├── assets/audio/intro.mp3     Audio
+└── README.md                  Opening, editing, credits and packaging
+
+- Link <link rel="stylesheet" href="css/theme.css"> in index.html. At the end of body, load <script src="js/scenes.js"></script> to register hppt:step listeners before the reference runtime below. Omit custom scripts for simple decks. Split complex source by scene and ship local classic scripts that work by double-clicking the entry point.
+- Use static relative URLs such as <img src="assets/images/cover.webp" alt="Cover"> and <video src="assets/video/demo.mp4" poster="assets/images/cover.webp" playsinline preload="none"></video>. In css/theme.css use url("../assets/images/cover.webp"). Store each asset once. Read textures from declared image elements. Avoid absolute paths, generated URLs, fetch, CDNs, remote fonts and persistent storage.
+- When adapting a deck, work on a copy. Extract embedded media to files without re-encoding, use the correct extensions, deduplicate and update all references. List missing or unrecoverable media. Small vector drawings may use inline SVG markup.
+- Zip the contents of the project with index.html at the ZIP root. Keep relative paths intact. Extract into a new directory and check images, backgrounds, media and interactions offline. Check for leftover data:image/, data:audio/ and data:video/ URLs. Include only necessary files and documentation. Exclude caches, dependencies, secrets and unrelated originals.
+- HPPT 0.2.0+ can import this ZIP and save a regular .hppt with supported media stored separately in an hppt/2 container. Never rename the ZIP to .hppt or use the legacy pack.py inliner on this project. If attachments are unavailable, supply separate file contents by path and an asset list. Never substitute Base64 for an attachment.
 
 ## Navigation and builds
 
 1. List the state after each Next action. For example, a title, the first point, the second point and the next slide have indices 0, 1, 2, 3 and pages 1, 1, 1, 2. Previous undoes the latest reveal before going to the preceding page’s final step.
 2. Define window.hppt before load with version 1 and a steps array of 1 to 2000 entries. Give each step a one-based page, title (80 characters max) and plain-text speaker note (4000 characters max). Show step 0 initially. Implement zero-based goto(index) so any jump, reversal or repeated call produces the same target state. HPPT uses this interface for keyboard, clicker and phone commands.
 3. When opened directly, advance with Right, Down, Space or PageDown, go back with Left, Up or PageUp, and jump to the ends with Home and End. Route every action through goto. Clamp indices and avoid duplicate handlers. Timers, animation completion and media ending must never advance the step.
-4. Animate only adjacent forward moves, ideally under 600 ms. On reversal, jumps or rapid input, cancel stale animations and pending callbacks and render the target state immediately. Redraw charts and canvases by index. If needed, goto may return a Promise that resolves after the transition.
+4. Animate only adjacent forward moves, ideally under 600 ms. On reversal, jumps or rapid input, cancel stale animations and pending callbacks and render the target state immediately. For custom animation, optionally expose window.hppt.replay() to restart the current step without changing its index. Draw WebGL only for the active scene. Cancel frame callbacks and reuse or release textures and buffers on exit. If needed, goto may return a Promise that resolves after the transition.
 5. Start media only on its intended step. Pause and reset it appropriately on exit. Leave device selection to HPPT. If microphone input is required, declare permissions: ['microphone'], request audio only and support denial.
-6. Test forward and backward navigation, jumps, repeated goto, rapid input, notes, media cleanup, offline use and different aspect ratios. Deliver the complete HTML with page count, step count and any unverified items.
+6. Test forward and backward navigation, jumps, repeated goto, rapid input, notes, media cleanup, offline use and different aspect ratios. Deliver the project with page count, step count and any unverified items.
 
 ## Reference implementation
 

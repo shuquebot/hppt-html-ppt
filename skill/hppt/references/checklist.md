@@ -15,7 +15,7 @@ Go through this list before handing a deck over. `scripts/check.py` verifies the
 
 ## 2. Offline and size
 
-- [ ] No `http://`, `https://` or `//` resources, no web fonts, no relative file paths (auto).
+- [ ] No `http://`, `https://` or `//` resources, no web fonts. Static project paths resolve locally and media are separate files (directory check).
 - [ ] Fonts are system stacks, or embedded OFL subsets declared with `--font` (auto).
 - [ ] The HTML is under 16 MiB; images are compressed (auto for size).
 - [ ] No iframes, `object`, `embed`, `alert`, pop-ups or storage dependencies (auto).
@@ -50,6 +50,6 @@ Go through this list before handing a deck over. `scripts/check.py` verifies the
 
 ## 7. Handover
 
-- [ ] `.html` (and `.hppt` if requested) delivered with absolute paths.
+- [ ] Deliver source and ZIP. Extract to a fresh folder, open the root `index.html` offline and test backgrounds, images, media and notes. Test ZIP import in HPPT.
 - [ ] Page count, step count, estimated minutes, fonts and their licenses stated.
 - [ ] Everything you could not verify is listed, for example "not visually checked at 21:9".

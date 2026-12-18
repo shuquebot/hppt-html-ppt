@@ -6,6 +6,7 @@
 // - rehearsal: the presenter view on a single screen, toggled with X.
 // The deck runs in sandboxed frames and is driven only through the HPPT bridge (postMessage).
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { closeDeck, DeckOpenError, openDeck, openDeckSource, setFullscreen, type DeckHandle } from './native'
 import { CENTER, clampPan, zoomStep, ZOOM } from './slideZoom'
 import { NOTES_SIZE, usePrefs } from './prefs'
@@ -106,12 +107,14 @@ export function Show({
   onAdapt: () => void
   onFail: (error: DeckOpenError) => void
 }) {
-  const { t, audienceScreen, presenterFullscreen, notesSize, setNotesSize, audioOutput, microphone: savedMic } = usePrefs()
+  const { t, audienceScreen, presenterFullscreen, smooth3D, notesSize, setNotesSize, audioOutput, microphone: savedMic } = usePrefs()
   const microphone = allowMic ? savedMic : 'off'
   const [handle, setHandle] = useState<DeckHandle | null>(null)
   const [deck, setDeck] = useState<DeckMeta | null>(null)
   const [controlFailed, setControlFailed] = useState(false)
   const [index, setIndex] = useState(0)
+  const [replay, setReplay] = useState(0)
+  const lastMove = useRef(-Infinity)
   const [orbit, setOrbit] = useState<SlideDrag | null>(null)
   const [magnification, setMagnification] = useState({ percent: 100, pan: CENTER })
   const [blank, setBlank] = useState<Blank>('none')
@@ -287,10 +290,15 @@ export function Show({
   }, [])
 
   const goto = useCallback(
-    (target: number) => {
+    (target: number, back = false) => {
       if (!deck) return
       const i = Math.max(0, Math.min(deck.steps.length - 1, Math.floor(target)))
       if (i === indexRef.current) return
+      const time = performance.now()
+      // Only a deliberate Previous action can request an entrance. Seek and rapid
+      // navigation still snap to the target, including a click on an adjacent thumbnail.
+      if (back && time - lastMove.current >= 350) setReplay((n) => n + 1)
+      lastMove.current = time
       indexRef.current = i
       setOrbit(null)
       setMagnification(({ percent }) => ({ percent, pan: CENTER }))
@@ -443,7 +451,14 @@ export function Show({
   const exit = useCallback(() => onExit(indexRef.current, needsHelp), [onExit, needsHelp])
 
   const next = useCallback(() => (blank !== 'none' ? setBlank('none') : goto(indexRef.current + 1)), [blank, goto])
-  const previous = useCallback(() => (blank !== 'none' ? setBlank('none') : goto(indexRef.current - 1)), [blank, goto])
+  const previous = useCallback(() => (blank !== 'none' ? setBlank('none') : goto(indexRef.current - 1, true)), [blank, goto])
+  const canReplay = !!deck && deck.protocol !== 'single' && blank === 'none'
+  const replayStep = () => {
+    if (canReplay) {
+      setOrbit(null)
+      setReplay((n) => n + 1)
+    }
+  }
   const toggleBlank = useCallback((mode: 'black' | 'white') => setBlank((b) => (b === mode ? 'none' : mode)), [])
 
   const changeZoom = useCallback((direction: number) => {
@@ -482,6 +497,7 @@ export function Show({
       else exit()
     } else if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'n', 'N', 'click'].includes(key)) next()
     else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'p', 'P', 'contextmenu'].includes(key)) previous()
+    else if (key === 'r' || key === 'R') replayStep()
     else if (key === 'Home') goto(0)
     else if (key === 'End') goto(Number.MAX_SAFE_INTEGER)
     else if (key === 'b' || key === 'B' || key === '.') toggleBlank('black')
@@ -508,7 +524,7 @@ export function Show({
         }
         return
       }
-      if (e.altKey) return
+      if (e.altKey || (e.repeat && e.key.toLowerCase() === 'r')) return
       if (keys.current(e.key)) e.preventDefault()
     }
     window.addEventListener('keydown', onKey)
@@ -531,16 +547,19 @@ export function Show({
   useEffect(
     () =>
       onRemoteCommand((c) => {
-        wake()
-        if (c.op === 'next') commands.current.next()
-        else if (c.op === 'prev') commands.current.previous()
-        else if (c.op === 'goto') {
-          setBlank('none')
-          commands.current.goto(c.index)
-        } else if (c.op === 'black' || c.op === 'white') {
-          const mode = c.op
-          setBlank((b) => (b === mode ? 'none' : mode))
-        }
+        // Native events otherwise run at React's default (non-input) priority.
+        flushSync(() => {
+          wake()
+          if (c.op === 'next') commands.current.next()
+          else if (c.op === 'prev') commands.current.previous()
+          else if (c.op === 'goto') {
+            setBlank('none')
+            commands.current.goto(c.index)
+          } else if (c.op === 'black' || c.op === 'white') {
+            const mode = c.op
+            setBlank((b) => (b === mode ? 'none' : mode))
+          }
+        })
       }),
     [wake],
   )
@@ -655,10 +674,10 @@ export function Show({
   useEffect(() => {
     if (!plan || !handle) return
     void sendAudienceState({
-      src: handle.src ?? null, title, fixed, zoom, index, blank, audio: soundAudio, orbit: position,
+      src: handle.src ?? null, title, fixed, zoom, index, replay, smooth3D, blank, audio: soundAudio, orbit: position,
       incoming: incoming?.handle.src ? { src: incoming.handle.src, fixed: incoming.fixed } : undefined,
     })
-  }, [plan, handle, title, fixed, magnification, index, blank, orbit, audienceViewport, incoming?.handle.src, incoming?.fixed, JSON.stringify(soundAudio)])
+  }, [plan, handle, title, fixed, magnification, index, replay, smooth3D, blank, orbit, audienceViewport, incoming?.handle.src, incoming?.fixed, JSON.stringify(soundAudio)])
 
   const startPhoneRemote = async () => {
     setRemoteError(null)
@@ -736,6 +755,7 @@ export function Show({
     pendingHandle.current = null
     onSwitch?.(incoming.path, indexRef.current)
     indexRef.current = 0
+    lastMove.current = -Infinity
     setOrbit(null)
     setMagnification({ percent: 100, pan: CENTER })
     setIndex(0)
@@ -769,6 +789,12 @@ export function Show({
     actions.push('separator', { label: t('skill.copyAdapt'), icon: <GuideIcon />, run: copyRepair })
   }
 
+  const replayLabel = `${t('present.replay')} (R)`
+  const replayButton = (
+    <PvButton label={replayLabel} onClick={replayStep} disabled={!canReplay}>
+      <ResetIcon />
+    </PvButton>
+  )
   const zoomControls = (
     <div className="slide-zoom" role="group" aria-label={t('help.slideZoom')}>
       <PvButton label={t('present.zoomOut')} disabled={percent <= ZOOM.min} onClick={() => changeZoom(-1)}>
@@ -823,7 +849,7 @@ export function Show({
         (idle && !presenter ? ' idle' : '') +
         (handle || slow ? ' visible' : '')
       }
-      onMouseMove={wake}
+      onMouseMove={presenter ? undefined : wake}
     >
       {presenter && (
         <header className="pv-bar" data-tauri-drag-region>
@@ -910,6 +936,8 @@ export function Show({
           srcdoc={handle?.srcdoc}
           title={title}
           index={index}
+          replay={replay}
+          renderMode={plan ? 'monitor' : smooth3D ? 'smooth' : undefined}
           canvas={canvas}
           zoom={zoom}
           audio={stageAudio}
@@ -931,6 +959,7 @@ export function Show({
         </DeckStage>
         {presenter && (
           <div className="pv-navigation">
+            {replayButton}
             <button className="pv-move" onClick={previous} onMouseDown={keepFocus}
               aria-label={t('present.previous')} title={t('present.previous')} disabled={!deck || (index === 0 && blank === 'none')}>
               <ChevronLeftIcon size={30} />
@@ -955,11 +984,9 @@ export function Show({
               {!atEnd && <span className="pv-title">{deck?.steps[nextIndex]?.title}</span>}
             </div>
             <div className="pv-next-frame" style={canvas ? { aspectRatio: `${canvas.width} / ${canvas.height}` } : undefined}>
-              {handle && (
+              {atEnd ? <div className="pv-end-card">{t('presenter.endOfDeck')}</div> : handle && (
                 <DeckFrame src={handle.src} srcdoc={handle.srcdoc} title={t('presenter.next')} index={nextIndex}
-                  canvas={canvas} zoom={fixed ? { percent, pan: CENTER } : zoom} preview>
-                  {atEnd && <div className="pv-end-card">{t('presenter.endOfDeck')}</div>}
-                </DeckFrame>
+                  canvas={canvas} zoom={fixed ? { percent, pan: CENTER } : zoom} preview />
               )}
             </div>
           </section>
@@ -1065,6 +1092,7 @@ export function Show({
           <button className="hud-button" onClick={next} aria-label={t('present.next')} title={t('present.next')}>
             <ChevronRightIcon />
           </button>
+          {replayButton}
           <span className="hud-sep" />
           {zoomControls}
           <span className="hud-sep" />
@@ -1140,7 +1168,7 @@ function StepStrip({
   onPick: (index: number) => void
 }) {
   const listRef = useRef<HTMLOListElement>(null)
-  const { pictures, visible } = useStepPreviews(listRef, handle.id, steps.length)
+  const { pictures, visible } = useStepPreviews(listRef, handle.id, steps.length, index)
   const lastIndex = useRef(index)
   useEffect(() => {
     const item = listRef.current?.children[index] as HTMLElement | undefined

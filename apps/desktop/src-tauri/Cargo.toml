@@ -1,6 +1,6 @@
 [package]
 name = "hppt-desktop"
-version = "0.2.1"
+version = "0.2.2"
 description = "HPPT player for macOS and Windows"
 license = "MIT"
 edition = "2021"

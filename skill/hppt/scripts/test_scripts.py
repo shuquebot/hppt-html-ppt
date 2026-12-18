@@ -137,6 +137,47 @@ class CheckHtml(unittest.TestCase):
         self.assertTrue(json.loads(out)["ok"])
 
 
+class Project(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "talk"
+        for name in ("css", "js", "assets/images"):
+            (self.root / name).mkdir(parents=True)
+        self.image = self.root / "assets/images/cover.webp"
+        self.image.write_bytes(b"cover")
+        self.css = self.root / "css/theme.css"
+        self.css.write_text('.cover { background: url("../assets/images/cover.webp") }', encoding="utf-8")
+        self.js = self.root / "js/scenes.js"
+        self.js.write_text('window.addEventListener("hppt:step", () => {})', encoding="utf-8")
+        self.entry = self.root / "index.html"
+        self.entry.write_text(deck(SLIDE + '<img src="assets/images/cover.webp">',
+                                   head='<link rel="stylesheet" href="css/theme.css"><script src="js/scenes.js"></script>'),
+                              encoding="utf-8")
+
+    def test_directory_allows_local_files_and_preserves_standalone_rules(self):
+        code, output = quiet(check.main, [str(self.root), "--json"])
+        self.assertEqual(code, 0, output)
+        self.assertEqual(json.loads(output)["summary"]["steps"], 1)
+        self.assertIn("external-file", codes(check.check_path(self.entry), "error"))
+
+    def test_missing_and_outside_assets(self):
+        self.image.unlink()
+        self.assertIn("project-file", codes(check.check_path(self.root), "error"))
+        self.image.write_bytes(b"cover")
+        (self.root.parent / "private.jpg").write_bytes(b"outside")
+        self.css.write_text('p {background:url(../../private.jpg)}', encoding="utf-8")
+        self.assertIn("project-file", codes(check.check_path(self.root), "error"))
+
+    def test_embedded_media_and_network_in_linked_sources(self):
+        self.css.write_text('p {background:url(data:image/png;base64,AAAA)}', encoding="utf-8")
+        self.js.write_text('fetch("https://example.org/image")', encoding="utf-8")
+        self.assertEqual(codes(check.check_path(self.root), "error"), {"embedded-media", "network"})
+        self.css.write_text("", encoding="utf-8")
+        self.js.write_text('const clip = "data:video/mp4;base64,AAAA"', encoding="utf-8")
+        self.assertIn("embedded-media", codes(check.check_path(self.root), "error"))
+
+
 class Pack(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())

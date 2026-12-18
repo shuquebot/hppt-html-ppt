@@ -13,6 +13,54 @@
   var announced = false
   var loadedAt = 0
 
+  // Only sandboxed copies on the console get a frame budget. Preserve the CSS
+  // viewport for layout, but avoid full Retina buffers on small preview canvases.
+  var view = new URLSearchParams(location.search).get('hppt-view')
+  if (!view && (location.protocol === 'about:' || location.protocol === 'data:')) view = window.name.replace(/^hppt-/, '')
+  var preview = view === 'preview' || view === 'thumbnail'
+  var refreshPreview = function () {}
+  if (preview || view === 'monitor' || view === 'smooth') {
+    try {
+      if (window.devicePixelRatio > 1) Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 1 })
+    } catch (_) { /* Some webviews expose a non-configurable devicePixelRatio. */ }
+    if (preview || view === 'monitor') refreshPreview = limitFrames(view === 'monitor' ? 15 : 4)
+  }
+
+  // Keep callback order, cancellation, and the native frame timestamp. Callbacks
+  // registered during dispatch belong to the next batch, even if one throws.
+  function limitFrames(fps) {
+    var nativeFrame = window.requestAnimationFrame.bind(window)
+    var pending = new Map()
+    var id = 0, last = -Infinity, scheduled = false
+    function schedule() {
+      if (!scheduled && pending.size) {
+        scheduled = true
+        nativeFrame(flush)
+      }
+    }
+    function flush(now) {
+      scheduled = false
+      if (now - last >= 1000 / fps - 1) {
+        last = now
+        Array.from(pending.keys()).forEach(function (key) {
+          var callback = pending.get(key)
+          if (!callback) return
+          pending.delete(key)
+          try { callback(now) } catch (error) { setTimeout(function () { throw error }, 0) }
+        })
+      }
+      schedule()
+    }
+    window.requestAnimationFrame = function (callback) {
+      if (typeof callback !== 'function') throw new TypeError('Expected an animation callback')
+      pending.set(++id, callback)
+      schedule()
+      return id
+    }
+    window.cancelAnimationFrame = function (key) { pending.delete(key) }
+    return function () { last = -Infinity }
+  }
+
   function post(message) {
     message.hppt = 1
     try {
@@ -240,6 +288,10 @@
     }
     if (info) {
       api = deck
+      if (!preview && view !== 'monitor' && document.querySelector('.hppt-slide video[preload="none"][src^="assets/"]')) {
+        mediaSteps = info.steps
+        prepareMedia(0)
+      }
       announced = true
       post({ type: 'ready', protocol: window.hppt === deck ? 'hppt' : 'huique', deck: info })
       return
@@ -262,6 +314,70 @@
     setTimeout(poll, 100)
   }
 
+  // Only the audience copy hints at one upcoming packaged video. Do not
+  // start playback, seek the deck, or load remote URLs to warm a preview.
+  var mediaSteps, mediaTimer, warmed
+  function prepareMedia(index) {
+    if (!mediaSteps) return
+    clearTimeout(mediaTimer)
+    mediaTimer = setTimeout(function () {
+      var slides = document.querySelectorAll('.hppt-slide')
+      if (!mediaSteps[index] || !slides[mediaSteps[index].page - 1]) return
+      function slideOf(step) { return slides[step.page - 1] }
+      var nearby = mediaSteps.slice(index, index + 3).map(slideOf)
+      if (warmed && nearby.indexOf(warmed.closest('.hppt-slide')) < 0) {
+        if (warmed.preload === 'metadata') warmed.preload = 'none'
+        warmed = null
+      }
+      if (warmed) return
+      for (var i = 0; i < nearby.length; i++) {
+        if (!nearby[i]) continue
+        var video = nearby[i].querySelector('video[preload="none"][src^="assets/"]:not([autoplay])')
+        if (!video || !video.paused || video.readyState) continue
+        warmed = video
+        video.preload = 'metadata'
+        break
+      }
+    }, 200)
+  }
+
+  // A deck may expose its own replay command. Older HPPT decks also expose
+  // a dedicated navigation button that resets their private animation state.
+  function replayCommand() {
+    if (api !== window.hppt) return null
+    if (typeof api.replay === 'function') return function () { return api.replay() }
+    var button = document.querySelector('button[data-nav="replay"]:not(:disabled)')
+    return button && !button.form ? function () { button.click() } : null
+  }
+
+  function replayCss() {
+    var slide = document.querySelector('.hppt-slide.hppt-active')
+    if (!slide) return
+    // The reference runtime uses transitions. Restore just the latest group
+    // in first-appearance order without changing the logical step or notes.
+    var groups = new Map()
+    slide.querySelectorAll('.hppt-step.hppt-shown').forEach(function (el) {
+      var key = el.getAttribute('data-step') || el
+      if (!groups.has(key)) groups.set(key, [])
+      groups.get(key).push(el)
+    })
+    var group = Array.from(groups.values()).pop() || [slide]
+    var name = groups.size ? 'hppt-shown' : 'hppt-active'
+    document.documentElement.classList.add('hppt-jump')
+    group.forEach(function (el) { el.classList.remove(name) })
+    void slide.offsetWidth
+    document.documentElement.classList.remove('hppt-jump')
+    group.forEach(function (el) { el.classList.add(name) })
+    if (!slide.getAnimations) return
+    slide.getAnimations({ subtree: true }).forEach(function (animation) {
+      if (animation.animationName && animation.effect && animation.effect.getTiming().iterations !== Infinity) {
+        animation.currentTime = 0
+        animation.play()
+      }
+    })
+  }
+
+  var navigation = 0
   window.addEventListener('message', function (event) {
     if (event.source !== host) return
     var message = event.data
@@ -276,8 +392,34 @@
       post({ type: 'shown', index: message.index, seq: message.seq, ok: ok })
     }
     if (!api) return finish(true)
+    var token = ++navigation
+    refreshPreview()
+    prepareMedia(message.index)
     try {
-      var result = api.goto(message.index)
+      var manual = message.action === 'replay'
+      var back = message.action === 'back' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      var replay = (manual || back) && replayCommand()
+      var result = manual && replay ? replay() : api.goto(message.index)
+      // Reference-runtime decks commit their state synchronously and then wait
+      // for transitions. Restart before the first paint, without visiting another
+      // step. Other async decks must finish seeking before they can replay.
+      function afterSeek() {
+        if (finished || token !== navigation) return
+        if (back && replay) {
+          // A newly entered media step already started its own playback.
+          if (allMedia().some(function (el) { return !el.paused && el.closest('.hppt-slide.hppt-active') })) return
+          return replay()
+        }
+        if (!replay && api === window.hppt) replayCss()
+      }
+      if (back || (manual && !replay)) {
+        if (result && typeof result.then === 'function' && !document.documentElement.classList.contains('hppt-jump')) {
+          result = Promise.resolve(result).then(afterSeek)
+        } else {
+          var resumed = afterSeek()
+          if (resumed && typeof resumed.then === 'function') result = Promise.all([result, resumed])
+        }
+      }
       if (result && typeof result.then === 'function') {
         result.then(function () { finish(true) }, function () { finish(false) })
         setTimeout(function () { finish(false) }, 5000)
@@ -436,6 +578,8 @@
   if (mediaState) {
     var nativePlay = MediaProto.play
     MediaProto.play = function () {
+      // A next-step preview must not decode a second movie in the background.
+      if (preview) return Promise.resolve()
       var el = this
       var args = arguments
       noteSound()
@@ -457,6 +601,7 @@
       'play',
       function (event) {
         if (event.target && event.target instanceof HTMLMediaElement) {
+          if (preview) return event.target.pause()
           noteSound()
           applyMedia(event.target)
         }

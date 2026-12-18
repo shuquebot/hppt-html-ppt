@@ -118,6 +118,8 @@ export interface AudienceState {
   fixed: { width: number; height: number } | null
   zoom: SlideZoom
   index: number
+  replay: number
+  smooth3D: boolean
   blank: 'none' | 'black' | 'white'
   /** Sound settings for the deck: this is the copy the audience hears. */
   audio: DeckAudio

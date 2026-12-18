@@ -27,7 +27,9 @@ We wanted a file that could travel from a laptop to a conference room without an
 | During a talk | Controls |
 |---|---|
 | Advance one step, including a reveal | Right arrow or Space |
-| Return to the previous step | Left arrow |
+| Return to the previous step | Left arrow. Compatible decks replay the entrance unless you move through steps rapidly. |
+| Replay the current step | Press R or click Replay in the presenter controls. |
+| Improve 3D performance on high-density displays | Enable “Prefer smoother 3D” in Advanced settings before presenting. This lowers the rendering resolution of compatible canvases. |
 | Zoom the slide | Press + or −, or use the zoom controls. Click the percentage to reset to 100%. Drag a magnified fixed canvas to pan. |
 | Jump to a step | Type its number and press Enter |
 | Switch to another speaker’s deck | S, then choose and confirm a deck |
@@ -45,13 +47,12 @@ The first save of an HTML or ZIP import creates a `.hppt` file and keeps the ori
 
 ## Make an HTML deck
 
-Open **Skill help** to copy instructions into your AI assistant, or use the [HPPT skill](skill/hppt/) and [starter HTML](skill/hppt/assets/template.html). Keep media and scripts inside the file. The player tries to recognize existing HTML slides. For reliable navigation, declare the steps with [window.hppt](spec/hppt-v1.md) and implement `goto(index)` so a jump works in either direction.
+Open **Skill help** to copy instructions into your AI assistant, or use the [HPPT skill](skill/hppt/) and [starter HTML](skill/hppt/assets/template.html). Use `index.html` at the root, local styles in `css/`, scripts in `js/` and separate media in `assets/`. Link files with static relative paths and open the project ZIP in HPPT. The player tries to recognize existing HTML slides. For reliable navigation, declare the steps with [window.hppt](spec/hppt-v1.md) and implement `goto(index)` so a jump works in either direction.
 
-Validate your file and optionally package it using Python 3.9 or later.
+Validate the project folder using Python 3.9 or later. Reserve `pack.py` for legacy `hppt/1` exports as it encodes media as Base64.
 
 ```sh
-python3 skill/hppt/scripts/check.py talk.html
-python3 skill/hppt/scripts/pack.py talk.html
+python3 skill/hppt/scripts/check.py talk/
 ```
 
 The player accepts HTML, supported ZIP folders and plain or password-protected `.hppt` packages. It cannot open PowerPoint `.ppt` or `.pptx` files directly. An AI service is not required to play a deck.

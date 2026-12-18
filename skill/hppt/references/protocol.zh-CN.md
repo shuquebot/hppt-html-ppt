@@ -90,7 +90,7 @@ font-src data: blob:; connect-src data: blob:; worker-src blob: data:;
 frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'
 ```
 
-对作者的影响：所有资源都必须内联（`data:` 或 `blob:`）；没有网络、框架、插件、弹窗、对话框（`alert`）、下载或表单提交；`localStorage`、IndexedDB 和 Cookie 不可用或仅存在于内存中。
+上面是基础策略。HPPT 0.2.0+ 导入工程 ZIP 时会解析静态相对路径，并允许当前稿件加载自己的图片和媒体。源码中请保留独立素材。网络、框架、插件、弹窗、下载和表单提交受限。不要依赖持久存储。
 
 ## 5. 媒体与麦克风
 
@@ -112,7 +112,11 @@ navigator.mediaDevices.getUserMedia({ audio: true })
 - `getUserMedia` 可能被拒绝，也可能返回静音轨道（预览、体检、麦克风被拔出时）。
 - 不要选择设备：`enumerateDevices` 只返回一个虚拟设备，真实麦克风由用户在播放器中选择。
 
-## 6. `.hppt` 包
+## 6. 独立媒体与旧版包
+
+工程 ZIP 以 `index.html` 为入口，相对路径引用素材。用 HPPT 打开并另存为普通 `.hppt`，独立媒体存放在 `hppt/2` 包的 `assets/` 下，播放协议仍为 v1。
+
+### 仅适用于旧版 hppt/1
 
 一个 ZIP 文件，只含以下条目且按此顺序：`manifest.json`（第一个）、`index.html`、可选的 `cover.png`（1280 × 720）。只允许 Stored 或 Deflate。`scripts/pack.py` 负责生成。
 
