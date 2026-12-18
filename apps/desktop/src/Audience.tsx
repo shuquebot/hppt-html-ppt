@@ -1,6 +1,6 @@
 // The audience window on the second screen: the deck on black, nothing else.
 // Everything it shows comes from the presenter window; input here is forwarded there.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { SlideSurface } from './SlideSurface'
 import { DeckStage } from './DeckFrame'
 import { onAudienceState, sendAudienceInput, sendAudienceReady, sendAudienceReport, type AudienceState } from './screens'
@@ -13,7 +13,12 @@ const HELLO_MS = 400
 export function Audience() {
   const [state, setState] = useState<AudienceState | null>(null)
   const [idle, setIdle] = useState(false)
-  const [activity, setActivity] = useState(0)
+  const idleTimer = useRef<number | undefined>(undefined)
+  const wake = () => {
+    setIdle(false)
+    clearTimeout(idleTimer.current)
+    idleTimer.current = window.setTimeout(() => setIdle(true), IDLE_MS)
+  }
 
   useEffect(() => {
     document.documentElement.classList.add('audience-window')
@@ -36,7 +41,7 @@ export function Audience() {
   // The presenter handles every key exactly as if it had been pressed there.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.altKey) return
+      if (e.altKey || (e.repeat && e.key.toLowerCase() === 'r')) return
       const mod = e.metaKey || e.ctrlKey
       if (mod && !['+', '=', '-', '_', '0'].includes(e.key)) return
       e.preventDefault()
@@ -47,19 +52,16 @@ export function Audience() {
   }, [])
 
   useEffect(() => {
-    const timer = setTimeout(() => setIdle(true), IDLE_MS)
-    return () => clearTimeout(timer)
-  }, [activity])
+    wake()
+    return () => clearTimeout(idleTimer.current)
+  }, [])
 
   const blank = state?.blank ?? 'none'
   const pan = state?.fixed && state.zoom.percent > 100 && blank === 'none' ? state.zoom.pan : undefined
   return (
     <div
       className={'audience' + (idle ? ' idle' : '')}
-      onMouseMove={() => {
-        setIdle(false)
-        setActivity((n) => n + 1)
-      }}
+      onMouseMove={wake}
     >
       {state?.src && (
         <DeckStage
@@ -73,6 +75,8 @@ export function Audience() {
           src={state.src}
           title={state.title}
           index={state.index}
+          replay={state.replay}
+          renderMode={state.smooth3D ? 'smooth' : undefined}
           canvas={state.fixed}
           zoom={state.zoom}
           audio={state.audio}

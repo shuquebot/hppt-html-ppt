@@ -26,8 +26,7 @@ use crate::deck::{self, hex};
 /// The size the first step is laid out at, as on a common projector.
 const RENDER_WIDTH: f64 = 1280.0;
 const RENDER_HEIGHT: f64 = 720.0;
-/// Width of the stored picture, in pixels.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+/// Width of a shelf cover, in pixels.
 const THUMB_WIDTH: f64 = 640.0;
 /// Target size of a rendered thumbnail; JPEG quality is lowered until it fits.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -284,7 +283,9 @@ async fn render(
             window.navigate(url).ok()?;
             tokio::time::timeout(TOTAL_TIME.saturating_sub(started.elapsed()), ready_rx).await.ok()?.ok()?;
             let (tx, rx) = oneshot::channel();
-            platform::capture(&window, tx);
+            // Strip pictures are much smaller than shelf covers, even on Retina.
+            let width = if step.is_some() { 320.0 } else { THUMB_WIDTH };
+            platform::capture(&window, tx, width);
             let remaining = TOTAL_TIME.saturating_sub(started.elapsed()).max(Duration::from_millis(500));
             tokio::time::timeout(remaining, rx).await.ok()?.ok()?
         }
@@ -353,7 +354,7 @@ fn host_page(id: &str) -> String {
         "<!doctype html><html><head><meta charset=\"utf-8\"><style>\
 html,body{{margin:0;width:100%;height:100%;overflow:hidden;background:#000}}\
 iframe{{position:absolute;left:50%;top:50%;width:100%;height:100%;border:0;transform:translate(-50%,-50%);transform-origin:50% 50%}}\
-</style></head><body><iframe id=\"deck\" data-id=\"{id}\" src=\"/{id}/index.html\" sandbox=\"allow-scripts\" \
+</style></head><body><iframe id=\"deck\" data-id=\"{id}\" src=\"/{id}/index.html?hppt-view=thumbnail\" sandbox=\"allow-scripts\" \
 referrerpolicy=\"no-referrer\"></iframe><script>{HOST_SCRIPT}</script></body></html>"
     )
 }
@@ -371,7 +372,7 @@ mod platform {
     use objc2_web_kit::{WKSnapshotConfiguration, WKWebView};
     use tokio::sync::oneshot;
 
-    use super::{TARGET_BYTES, THUMB_WIDTH};
+    use super::TARGET_BYTES;
 
     /// Suspends media playback before the deck loads (macOS 12 and later).
     pub fn prepare(window: &tauri::WebviewWindow) {
@@ -384,7 +385,7 @@ mod platform {
         });
     }
 
-    pub fn capture(window: &tauri::WebviewWindow, done: oneshot::Sender<Option<Vec<u8>>>) {
+    pub fn capture(window: &tauri::WebviewWindow, done: oneshot::Sender<Option<Vec<u8>>>, width: f64) {
         let scale = window.scale_factor().unwrap_or(2.0).max(1.0);
         let done = Mutex::new(Some(done));
         let _ = window.with_webview(move |webview| {
@@ -396,7 +397,7 @@ mod platform {
                 // The window is hidden, so never wait for it to reach the screen.
                 config.setAfterScreenUpdates(false);
                 // In points; the picture comes back at the screen's scale.
-                config.setSnapshotWidth(Some(&NSNumber::new_f64(THUMB_WIDTH / scale)));
+                config.setSnapshotWidth(Some(&NSNumber::new_f64(width / scale)));
             }
             let handler = RcBlock::new(move |image: *mut NSImage, _error: *mut NSError| {
                 // SAFETY: WebKit passes a valid image or null.
@@ -457,7 +458,7 @@ mod platform {
         });
     }
 
-    pub fn capture(window: &tauri::WebviewWindow, done: oneshot::Sender<Option<Vec<u8>>>) {
+    pub fn capture(window: &tauri::WebviewWindow, done: oneshot::Sender<Option<Vec<u8>>>, _width: f64) {
         let _ = window.with_webview(move |webview| unsafe {
             let Ok(core) = webview.controller().CoreWebView2() else {
                 let _ = done.send(None);
@@ -506,7 +507,7 @@ mod platform {
 #[cfg(not(any(target_os = "macos", windows)))]
 mod platform {
     pub fn prepare(_window: &tauri::WebviewWindow) {}
-    pub fn capture(_window: &tauri::WebviewWindow, done: tokio::sync::oneshot::Sender<Option<Vec<u8>>>) {
+    pub fn capture(_window: &tauri::WebviewWindow, done: tokio::sync::oneshot::Sender<Option<Vec<u8>>>, _width: f64) {
         let _ = done.send(None);
     }
 }

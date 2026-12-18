@@ -90,7 +90,7 @@ font-src data: blob:; connect-src data: blob:; worker-src blob: data:;
 frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'
 ```
 
-Consequences for authors: everything must be inline (`data:` or `blob:`); no network, frames, plugins, pop-ups, dialogs (`alert`), downloads or form submission; `localStorage`, IndexedDB and cookies are unavailable or in memory only.
+This is the base policy. HPPT 0.2.0+ resolves static relative paths when importing project ZIPs and permits each deck to load its own images and media. Keep source assets separate. Avoid network access, frames, plugins, dialogs, downloads, forms and persistent storage.
 
 ## 5. Media and microphone
 
@@ -112,7 +112,11 @@ navigator.mediaDevices.getUserMedia({ audio: true })
 - `getUserMedia` may reject or return a silent track (previews, checks, unplugged microphone).
 - Do not choose a device: `enumerateDevices` returns one virtual device; the user picks the real microphone in the host.
 
-## 6. The `.hppt` package
+## 6. Separate media and legacy packages
+
+Import the project ZIP with `index.html` at its root and relative media references. Save a regular `.hppt` in HPPT. Separate media go under `assets/` in `hppt/2`. The playback protocol stays at v1.
+
+### Legacy hppt/1 only
 
 A ZIP file with exactly these entries, in this order: `manifest.json` (first), `index.html`, optional `cover.png` (1280 × 720). Stored or Deflate only. `scripts/pack.py` writes it.
 

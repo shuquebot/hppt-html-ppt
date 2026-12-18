@@ -74,7 +74,7 @@ Other useful patterns: full-bleed image with a short caption, a timeline of 3–
 
 ## 7. Images and data
 
-- Compress before inlining: long edge at most 2400 px, JPEG or WebP at about 80 % quality; prefer SVG for diagrams and icons.
+- Save optimized images in `assets/images/`. Aim for a long edge up to 2400 px and about 80% JPEG or WebP quality. Use SVG markup for diagrams and icons.
 - Every chart needs a title that states the conclusion, labeled axes or direct labels, and a source line.
 - Never invent data. Use the user's figures or mark placeholders clearly.
 

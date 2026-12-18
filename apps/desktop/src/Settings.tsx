@@ -23,7 +23,7 @@ import {
 
 type Tab = 'general' | 'audio' | 'help' | 'about'
 
-const VERSION = '0.2.1'
+const VERSION = '0.2.2'
 
 export function Settings({ onClose, onSample }: { onClose: () => void; onSample: () => void }) {
   const { t } = usePrefs()
@@ -186,7 +186,7 @@ function AudienceScreen() {
 }
 
 export function ShowSetup({ name, onStart, onCancel }: { name: string; onStart: (allowMic: boolean) => void; onCancel: () => void }) {
-  const { t, audienceScreen, setAudienceScreen, presenterFullscreen, setPresenterFullscreen,
+  const { t, audienceScreen, setAudienceScreen, presenterFullscreen, setPresenterFullscreen, smooth3D, setSmooth3D,
     audioOutput, setAudioOutput, microphone, setMicrophone } = usePrefs()
   const [output, setOutput] = useState(audioOutput)
   const [mic, setMic] = useState(microphone)
@@ -195,6 +195,7 @@ export function ShowSetup({ name, onStart, onCancel }: { name: string; onStart: 
   const dialog = useRef<HTMLDialogElement>(null)
   const [choice, setChoice] = useState<string | null>(null)
   const [fullscreen, setFullscreen] = useState(presenterFullscreen)
+  const [smooth, setSmooth] = useState(smooth3D)
   const [advanced, setAdvanced] = useState(false)
   useEffect(() => {
     const el = dialog.current!
@@ -216,6 +217,7 @@ export function ShowSetup({ name, onStart, onCancel }: { name: string; onStart: 
         // A temporarily disconnected projector must not erase the saved preference.
         if (list.screens.length > 1) setAudienceScreen(choice)
         setPresenterFullscreen(fullscreen)
+        setSmooth3D(smooth)
         setAudioOutput(output)
         setMicrophone(mic)
         onStart(allowMic && mic !== 'off')
@@ -256,6 +258,12 @@ export function ShowSetup({ name, onStart, onCancel }: { name: string; onStart: 
                     <span className="field-label">{t(single ? 'setup.full' : 'setup.controllerFull')}</span>
                     <input className="switch" type="checkbox" role="switch" checked={fullscreen} onChange={(e) => setFullscreen(e.target.checked)} />
                   </label>
+                  <label className="field-row">
+                    <span className="field-label">{t('setup.smooth3D')}</span>
+                    <input className="switch" type="checkbox" role="switch" checked={smooth}
+                      aria-describedby="smooth-hint" onChange={(e) => setSmooth(e.target.checked)} />
+                  </label>
+                  <p className="field-note" id="smooth-hint">{t('setup.smoothHint')}</p>
                   <AudioControls output={output} onOutput={setOutput} mic={mic} onMic={(choice) => {
                     setMic(choice)
                     setAllowMic(false)
@@ -510,6 +518,7 @@ function Help({ onSample }: { onSample: () => void }) {
     ['help.goto', [t('key.digits'), t('key.return')]],
     ['help.presenterView', ['X']],
     ['help.key.switcher', ['S']],
+    ['present.replay', ['R']],
     ['help.slideZoom', ['+', '−']],
     ['help.notesSize', [shortcut('+'), shortcut('−')]],
     ['help.decks', ['D']],

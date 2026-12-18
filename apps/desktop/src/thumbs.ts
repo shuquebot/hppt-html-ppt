@@ -1,6 +1,6 @@
 // Shelf thumbnails. Made natively (the package's cover, else a picture of the first step),
 // requested lazily for cards on screen, one at a time so the shelf never waits on them.
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { inTauri } from './native'
 
@@ -114,7 +114,15 @@ export function useThumbnail(ref: RefObject<Element | null>, path: string, locke
 }
 
 /** Keep only a small working set. Recheck visibility between captures after a long jump. */
-export function useStepPreviews(root: RefObject<HTMLOListElement | null>, id: string | null, count: number) {
+export function useStepPreviews(root: RefObject<HTMLOListElement | null>, id: string | null, count: number, current: number) {
+  // A native capture spins up a separate webview. Leave the first part of a
+  // transition free, and skip steps that scroll past during rapid navigation.
+  const focus = useRef(current)
+  const resumeAt = useRef(0)
+  useEffect(() => {
+    focus.current = current
+    resumeAt.current = performance.now() + 700
+  }, [current])
   const [visible, setVisible] = useState(new Set<number>())
   const [pictures, setPictures] = useState(new Map<number, string | null>())
   useEffect(() => {
@@ -128,19 +136,27 @@ export function useStepPreviews(root: RefObject<HTMLOListElement | null>, id: st
       if (!id || running) return
       running = true
       while (alive) {
-        const index = [...wanted].find((i) => !cache.has(i))
+        const distance = (i: number) => Math.abs(i - focus.current)
+        const index = [...wanted].filter((i) => !cache.has(i)).sort((a, b) => distance(a) - distance(b) || b - a)[0]
         if (index === undefined) break
+        const wait = resumeAt.current - performance.now()
+        if (wait > 0) {
+          await new Promise((resolve) => setTimeout(resolve, wait))
+          continue
+        }
         const url = await invoke<string | null>('step_thumbnail', { id, index }).catch(() => null)
         if (!alive) break
+        if (!wanted.has(index)) continue
         cache.set(index, url)
-        if (cache.size > 48) {
-          const oldest = [...cache.keys()].find((i) => !wanted.has(i))
-          if (oldest !== undefined) cache.delete(oldest)
+        for (const old of cache.keys()) {
+          if (cache.size <= 20) break
+          if (!wanted.has(old)) cache.delete(old)
         }
         setPictures(new Map(cache))
       }
       running = false
     }
+    // Warm a couple of images beyond the strip. Never pre-mount extra live frames.
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         const index = Number((entry.target as HTMLElement).dataset.step)
@@ -150,7 +166,7 @@ export function useStepPreviews(root: RefObject<HTMLOListElement | null>, id: st
       // Browser previews have no snapshot API. Only mount visible sandboxed frames there.
       if (!id) setVisible(new Set(wanted))
       else void capture()
-    }, { root: list })
+    }, { root: list, rootMargin: id ? '0px 240px 0px 120px' : '0px' })
     for (const item of list.children) observer.observe(item)
     return () => {
       alive = false

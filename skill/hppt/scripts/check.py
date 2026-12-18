@@ -2,6 +2,7 @@
 """Static self-check for HPPT decks (.html) and packages (.hppt).
 
 Usage:
+    python3 check.py talk/
     python3 check.py deck.html
     python3 check.py talk.hppt --json
 
@@ -22,6 +23,7 @@ import sys
 import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote
 
 VERSION = "1.0.0"
 MIB = 1024 * 1024
@@ -310,13 +312,32 @@ def find_call_end(text, start):
     return min(len(text), i + 4000)
 
 
-def check_css(report, css, base_line, where, fonts):
+def project_file(report, root, base, url, line):
+    """Validate static project references without opening media or following paths outside the project."""
+    ref = unquote(url.strip().split("#", 1)[0].split("?", 1)[0])
+    try:
+        path = (base / ref).resolve()
+        if (not Path(ref).is_absolute() and not re.match(r"^[a-z][a-z0-9+.-]*:", ref, re.I)
+                and "\\" not in ref and path.is_relative_to(root) and path.is_file()):
+            return path
+    except (OSError, RuntimeError, ValueError):
+        pass
+    report.add("error", "project-file", "Missing or invalid project file %s (from %s)." %
+               (url[:180], base.relative_to(root)), line)
+    return None
+
+
+def check_project_source(report, text, name):
+    if re.search(r"data:(?:image|audio|video)/", text, re.I):
+        report.add("error", "embedded-media", "%s contains embedded media. Extract it to assets/ and link it by path." % name)
+
+
+def check_css(report, css, base_line, where, fonts, root=None, base=None):
     for m in CSS_IMPORT.finditer(css):
         url = m.group(1)
         if not url.lower().startswith("data:"):
             report.add("error", "network" if is_network(url) else "external-file",
-                       "%s imports %s. Hosts block the network and a deck carries no extra files; "
-                       "paste the CSS into a <style> block." % (where, url),
+                       "%s imports %s. Use a local <link rel=stylesheet> in a project or a <style> block." % (where, url),
                        base_line + css.count("\n", 0, m.start()))
     for m in FONT_FACE.finditer(css):
         body = m.group(1)
@@ -340,12 +361,12 @@ def check_css(report, css, base_line, where, fonts):
         url = m.group(2)
         line = base_line + css.count("\n", 0, m.start())
         if is_network(url):
-            report.add("error", "network",
-                       "%s loads %s. Hosts block the network; inline it as a data: URL or remove it." % (where, url), line)
+            report.add("error", "network", "%s loads %s. Use a local asset or remove it." % (where, url), line)
+        elif root and (is_relative_file(url) or url.lower().startswith("file:")):
+            project_file(report, root, base, url, line)
         elif is_relative_file(url):
             report.add("error", "external-file",
-                       "%s refers to the file %s, which a single-file deck cannot carry. Inline it as a data: URL "
-                       "(pack.py does this for files next to the HTML)." % (where, url), line)
+                       "%s refers to %s. For projects, pass the directory to check.py instead of the HTML file." % (where, url), line)
 
 
 def check_script(report, js, base_line, where):
@@ -367,7 +388,7 @@ def check_script(report, js, base_line, where):
                    base_line + js.count("\n", 0, m.start()))
 
 
-def check_html(text, path="deck.html", manifest=None, size=None):
+def check_html(text, path="deck.html", manifest=None, size=None, root=None):
     """Run every static check on a deck's HTML. Returns a Report."""
     report = Report(path)
     raw_size = size if size is not None else len(text.encode("utf-8"))
@@ -384,6 +405,35 @@ def check_html(text, path="deck.html", manifest=None, size=None):
     except Exception as exc:  # html.parser is lenient; this is a last resort
         report.add("error", "parse", "The HTML could not be parsed: %s" % exc)
         return report
+
+    if root:
+        check_project_source(report, text, "index.html")
+        # Inspect linked source as well as inline scripts. Never evaluate a deck.
+        remaining = max(0, LIMIT_HTML - raw_size)
+
+        def source(url, line):
+            nonlocal remaining
+            if not is_relative_file(url):
+                return None
+            file = project_file(report, root, root, url, line)
+            if not file:
+                return None
+            remaining -= file.stat().st_size
+            if remaining < 0:
+                report.add("error", "size", "HTML and linked source exceed 16 MiB.", line)
+                return None
+            try:
+                body = file.read_text(encoding="utf-8-sig")
+            except UnicodeDecodeError:
+                report.add("error", "encoding", "%s is not UTF-8." % url, line)
+                return None
+            check_project_source(report, body, url)
+            return file, body
+
+        for i, (_, line, attrs) in enumerate(scanner.scripts):
+            linked = source(attrs.get("src") or "", line)
+            if linked:
+                scanner.scripts[i] = (linked[1], line, attrs)
 
     scripts_text = "\n".join(s[0] for s in scanner.scripts)
     info = deck_structure(scanner, scripts_text)
@@ -461,9 +511,14 @@ def check_html(text, path="deck.html", manifest=None, size=None):
         if tag in ("audio", "video") and "autoplay" in attrs and not (tag == "video" and "muted" in attrs):
             report.add("warning", "autoplay", "<%s autoplay> may make sound before step 0. Start playback from goto() "
                                               "for the step that needs it." % tag, line)
+        if root and tag == "link" and "stylesheet" in (attrs.get("rel") or "").lower().split():
+            linked = source(attrs.get("href") or "", line)
+            if linked:
+                file, css = linked
+                check_css(report, css, 1, str(file.relative_to(root)), fonts, root, file.parent)
         for name, value in attrs.items():
             if name == "style":
-                check_css(report, value, line, "A style attribute", fonts)
+                check_css(report, value, line, "A style attribute", fonts, root, root)
                 continue
             if name.startswith("on") and value:
                 check_script(report, value, line, "An inline %s handler" % name)
@@ -478,18 +533,18 @@ def check_html(text, path="deck.html", manifest=None, size=None):
                     if is_network(url):
                         report.add("info", "link", "Link to %s; links do not open inside a host." % url, line)
                     continue
-                if tag == "link" and "icon" in (attrs.get("rel") or "").lower() and not is_network(url):
+                if not root and tag == "link" and "icon" in (attrs.get("rel") or "").lower() and not is_network(url):
                     continue
                 if is_network(url):
-                    report.add("error", "network", "<%s %s> loads %s. Hosts block the network; inline it as a data: "
-                                                   "URL or remove it." % (tag, name, url), line)
+                    report.add("error", "network", "<%s %s> loads %s. Use a local asset or remove it." % (tag, name, url), line)
+                elif root and (is_relative_file(url) or url.lower().startswith("file:")):
+                    project_file(report, root, root, url, line)
                 elif is_relative_file(url):
-                    report.add("error", "external-file", "<%s %s=\"%s\"> refers to a separate file, which a single-file "
-                                                         "deck cannot carry. Inline it (pack.py inlines files next to "
-                                                         "the HTML automatically)." % (tag, name, url), line)
+                    report.add("error", "external-file", "<%s %s=\"%s\"> refers to a separate file. For projects, "
+                                                         "pass the directory to check.py instead of the HTML file." % (tag, name, url), line)
 
     for css, line in scanner.styles:
-        check_css(report, css, line, "A <style> block", fonts)
+        check_css(report, css, line, "A <style> block", fonts, root, root)
     for js, line, attrs in scanner.scripts:
         if js.strip() and RUNTIME_MARKER not in js:
             check_script(report, js, line, "A script")
@@ -714,6 +769,20 @@ def check_package(data, path="talk.hppt"):
 
 def check_path(path):
     path = Path(path)
+    if path.is_dir():
+        root = path.resolve()
+        report = Report(root)
+        entry = project_file(report, root, root, "index.html", 1)
+        if not entry:
+            return report
+        if entry.stat().st_size > LIMIT_HTML:
+            report.add("error", "size", "index.html exceeds 16 MiB.")
+            return report
+        try:
+            return check_html(entry.read_text(encoding="utf-8-sig"), str(entry), root=root)
+        except UnicodeDecodeError:
+            report.add("error", "encoding", "index.html is not UTF-8.")
+            return report
     data = path.read_bytes()
     if data[:2] == b"PK" or path.suffix.lower() == ".hppt":
         return check_package(data, str(path))
@@ -755,8 +824,8 @@ def format_report(report):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Statically check an HPPT deck (.html) or package (.hppt).")
-    parser.add_argument("files", nargs="+", help="deck .html or .hppt files")
+    parser = argparse.ArgumentParser(description="Check a project directory, standalone HTML or hppt/1 package.")
+    parser.add_argument("files", nargs="+", help="project directories, .html or hppt/1 files")
     parser.add_argument("--json", action="store_true", help="print a JSON report")
     args = parser.parse_args(argv)
     reports = []

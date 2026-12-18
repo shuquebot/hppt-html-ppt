@@ -16,6 +16,7 @@ interface Prefs {
   /** Display key, legacy monitor name, 'auto' or 'single'. */
   audienceScreen: string
   presenterFullscreen: boolean
+  smooth3D: boolean
   notesSize: number
   /** Where deck sound goes; null follows the system default output. Per computer. */
   audioOutput: OutputChoice
@@ -42,6 +43,7 @@ function load(): Prefs {
       appearance: raw.appearance === 'light' || raw.appearance === 'dark' ? raw.appearance : 'system',
       audienceScreen: typeof raw.audienceScreen === 'string' && raw.audienceScreen ? raw.audienceScreen.slice(0, 200) : 'auto',
       presenterFullscreen: raw.presenterFullscreen === true,
+      smooth3D: raw.smooth3D === true,
       notesSize: typeof raw.notesSize === 'number' && Number.isFinite(raw.notesSize) ? clampNotes(raw.notesSize) : NOTES_SIZE.default,
       audioOutput: readDevice(raw.audioOutput),
       microphone: readMic(raw.microphone),
@@ -52,6 +54,7 @@ function load(): Prefs {
       appearance: 'system',
       audienceScreen: 'auto',
       presenterFullscreen: false,
+      smooth3D: false,
       notesSize: NOTES_SIZE.default,
       audioOutput: null,
       microphone: 'default',
@@ -65,6 +68,7 @@ interface PrefsContext extends Prefs {
   setAppearance(appearance: Appearance): void
   setAudienceScreen(name: string): void
   setPresenterFullscreen(fullscreen: boolean): void
+  setSmooth3D(enabled: boolean): void
   setNotesSize(size: number): void
   setAudioOutput(output: OutputChoice): void
   setMicrophone(mic: MicChoice): void
@@ -107,6 +111,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
     setAppearance: (appearance) => setPrefs((p) => ({ ...p, appearance })),
     setAudienceScreen: (audienceScreen) => setPrefs((p) => ({ ...p, audienceScreen: audienceScreen || 'auto' })),
     setPresenterFullscreen: (presenterFullscreen) => setPrefs((p) => ({ ...p, presenterFullscreen })),
+    setSmooth3D: (smooth3D) => setPrefs((p) => ({ ...p, smooth3D })),
     setNotesSize: (size) => setPrefs((p) => ({ ...p, notesSize: clampNotes(size) })),
     setAudioOutput: (audioOutput) => setPrefs((p) => ({ ...p, audioOutput: readDevice(audioOutput) })),
     setMicrophone: (microphone) => setPrefs((p) => ({ ...p, microphone: readMic(microphone) })),

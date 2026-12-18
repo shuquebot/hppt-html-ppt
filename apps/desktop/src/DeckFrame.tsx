@@ -15,6 +15,8 @@ export function DeckFrame({
   srcdoc,
   title,
   index,
+  replay = 0,
+  renderMode,
   canvas,
   zoom,
   audio = SILENT_COPY,
@@ -33,6 +35,10 @@ export function DeckFrame({
   title: string
   /** The step to show. Sent to the deck once it has reported in, and on every change. */
   index: number
+  /** Monotonic request number. Resending audience state must not replay a step twice. */
+  replay?: number
+  /** Only the presenter mirror is rate-limited. Smooth mode limits pixel density. */
+  renderMode?: 'monitor' | 'smooth'
   /**
    * The size the deck is laid out at, scaled uniformly to fit the box (letterboxed).
    * Null gives the deck the whole box, which is how a responsive deck fills the audience screen.
@@ -67,6 +73,10 @@ export function DeckFrame({
   // Bumped each time the deck reports in; a reloaded deck starts again at step 0.
   const [ready, setReady] = useState(0)
   const shown = useRef(0)
+  const lastReplay = useRef(replay)
+  // Set the role before the first script runs, even when promoting a preloaded frame.
+  const role = editing ? undefined : preview ? 'preview' : renderMode
+  const named = !src || src.startsWith('data:')
   const seq = useRef(0)
   const handler = useRef(onMessage)
   handler.current = onMessage
@@ -148,14 +158,18 @@ export function DeckFrame({
     setLoaded(false)
     setReady(0)
     shown.current = 0
-  }, [allow, micKey])
+  }, [allow, micKey, role])
 
   useEffect(() => {
-    if (!ready || index === shown.current) return
+    if (!ready) return
+    const repeat = lastReplay.current !== replay
+    lastReplay.current = replay
+    if (index === shown.current && !repeat) return
+    const action = !repeat ? undefined : index === shown.current ? 'replay' : index === shown.current - 1 ? 'back' : undefined
     shown.current = index
     seq.current += 1
-    frameRef.current?.contentWindow?.postMessage({ hppt: 1, type: 'goto', index, seq: seq.current }, '*')
-  }, [ready, index])
+    frameRef.current?.contentWindow?.postMessage({ hppt: 1, type: 'goto', index, action, seq: seq.current }, '*')
+  }, [ready, index, replay])
 
   useEffect(() => {
     if (!ready || !orbit) return
@@ -192,7 +206,8 @@ export function DeckFrame({
           ref={frameRef}
           className={'deck-frame' + (preview ? ' preview' : '')}
           title={title}
-          src={src}
+          name={role && named ? `hppt-${role}` : undefined}
+          src={role && !named ? `${src}?hppt-view=${role}` : src}
           srcDoc={srcdoc}
           sandbox="allow-scripts"
           allow={allow}
@@ -240,7 +255,7 @@ export function DeckStage({ stageKey, incoming, ...live }: ComponentProps<typeof
         <DeckFrame key={stageKey} {...live} />,
         incoming && (
           <DeckFrame key={incoming.key} src={incoming.src} srcdoc={incoming.srcdoc} canvas={incoming.canvas}
-            title={live.title} index={0} staging rounded={live.rounded}
+            title={live.title} index={0} replay={live.replay} staging rounded={live.rounded} renderMode={live.renderMode}
             audio={live.audio?.mic === 'silent' ? SILENT_COPY : { ...SILENT_COPY, mic: 'deny' }}
             onMessage={incoming.onMessage} onPrepared={incoming.onPrepared} />
         ),
