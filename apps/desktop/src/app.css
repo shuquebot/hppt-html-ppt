@@ -531,8 +531,8 @@ kbd {
   transition: opacity var(--dur-slow) var(--ease-out);
 }
 .show-catcher { position: absolute; inset: 0; }
-.orbit-surface { cursor: grab; touch-action: none; }
-.orbit-surface:active { cursor: grabbing; }
+.drag-surface { cursor: grab; touch-action: none; }
+.drag-surface:active { cursor: grabbing; }
 
 .show-blank {
   position: absolute;
@@ -611,6 +611,10 @@ kbd {
 }
 .hud-button:hover { background: rgb(255 255 255 / 0.12); color: #fff; }
 .hud-button.on { background: rgb(255 255 255 / 0.2); color: #fff; }
+.slide-zoom { display: flex; flex: none; align-items: center; }
+.slide-zoom .hud-button { width: 32px; height: 32px; padding: 0; font: 500 21px/1 var(--font-ui); }
+.slide-zoom .zoom-value { width: 52px; font: 600 14px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.presenter .slide-zoom { border-radius: var(--radius-full); background: var(--presenter-fill); }
 .hud-count {
   display: flex;
   flex-direction: column;
@@ -963,7 +967,7 @@ kbd {
   min-height: 0;
 }
 .show.presenter .show-stage > .stage-layers { position: relative; min-height: 0; flex: 1; }
-.pv-heading { gap: var(--space-3); margin-bottom: var(--space-3); }
+.pv-heading { min-height: 32px; gap: var(--space-3); margin-bottom: var(--space-3); }
 .pv-label { margin: 0; flex: none; font: 650 clamp(18px, 1.8vw, 24px)/1.3 var(--font-ui); }
 .pv-title, .pv-page {
   color: var(--presenter-label-2);

@@ -1,7 +1,7 @@
 // The audience window on the second screen: the deck on black, nothing else.
 // Everything it shows comes from the presenter window; input here is forwarded there.
 import { useEffect, useState } from 'react'
-import { OrbitSurface } from './samples/OrbitSurface'
+import { SlideSurface } from './SlideSurface'
 import { DeckStage } from './DeckFrame'
 import { onAudienceState, sendAudienceInput, sendAudienceReady, sendAudienceReport, type AudienceState } from './screens'
 
@@ -25,7 +25,9 @@ export function Audience() {
     // Say hello until the presenter answers: the listener above registers asynchronously.
     const hello = setInterval(() => (heard ? clearInterval(hello) : void sendAudienceReady()), HELLO_MS)
     void sendAudienceReady()
+    window.addEventListener('resize', sendAudienceReady)
     return () => {
+      window.removeEventListener('resize', sendAudienceReady)
       off()
       clearInterval(hello)
     }
@@ -34,9 +36,11 @@ export function Audience() {
   // The presenter handles every key exactly as if it had been pressed there.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.altKey) return
+      const mod = e.metaKey || e.ctrlKey
+      if (mod && !['+', '=', '-', '_', '0'].includes(e.key)) return
       e.preventDefault()
-      void sendAudienceInput({ key: e.key })
+      void sendAudienceInput({ key: mod && e.key === '0' ? 'zoomReset' : e.key })
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -48,6 +52,7 @@ export function Audience() {
   }, [activity])
 
   const blank = state?.blank ?? 'none'
+  const pan = state?.fixed && state.zoom.percent > 100 && blank === 'none' ? state.zoom.pan : undefined
   return (
     <div
       className={'audience' + (idle ? ' idle' : '')}
@@ -69,6 +74,7 @@ export function Audience() {
           title={state.title}
           index={state.index}
           canvas={state.fixed}
+          zoom={state.zoom}
           audio={state.audio}
           orbit={state.orbit}
           onMessage={(data) => {
@@ -81,8 +87,10 @@ export function Audience() {
             }
           }}
         >
-          <OrbitSurface position={state.orbit}
-            onDrag={(drag) => void sendAudienceInput({ key: 'orbit', drag })}
+          <SlideSurface
+            position={pan ? { ...pan, step: state.index } : state.orbit}
+            panAspect={pan && state.fixed ? state.fixed.width / state.fixed.height : undefined}
+            onDrag={(drag) => void sendAudienceInput({ key: pan ? 'pan' : 'orbit', drag })}
             next={() => void sendAudienceInput({ key: 'click' })}
             previous={() => void sendAudienceInput({ key: 'contextmenu' })}
           />
