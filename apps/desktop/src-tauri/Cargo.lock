@@ -1617,7 +1617,7 @@ dependencies = [
  "base64 0.22.1",
  "block2",
  "futures-util",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "if-addrs",
  "lol_html",
  "objc2",
