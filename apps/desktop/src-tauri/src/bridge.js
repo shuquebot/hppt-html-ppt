@@ -72,6 +72,13 @@
 
   function reportViewport() {
     var viewport = readViewport()
+    // The reference runtime fits its own 1920 × 1080 stage on every resize.
+    // Treat that canvas as fixed, otherwise it would undo the player's zoom.
+    var stage = document.querySelector('.hppt-stage')
+    if (!viewport && stage && stage.style.width === '1920px' && stage.style.height === '1080px' &&
+        stage.style.transform.indexOf('scale(') === 0) {
+      viewport = { width: 1920, height: 1080 }
+    }
     if (viewport) post({ type: 'viewport', width: viewport.width, height: viewport.height })
   }
 

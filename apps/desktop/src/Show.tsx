@@ -7,8 +7,9 @@
 // The deck runs in sandboxed frames and is driven only through the HPPT bridge (postMessage).
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { closeDeck, DeckOpenError, openDeck, openDeckSource, setFullscreen, type DeckHandle } from './native'
+import { CENTER, clampPan, zoomStep, ZOOM } from './slideZoom'
 import { NOTES_SIZE, usePrefs } from './prefs'
-import { OrbitSurface, type OrbitDrag } from './samples/OrbitSurface'
+import { SlideSurface, type SlideDrag } from './SlideSurface'
 import { sampleDeckHtml, SAMPLE_PATH } from './samples'
 import { Menu, type MenuEntry } from './Menu'
 import { copySkill } from './SkillHelp'
@@ -111,7 +112,8 @@ export function Show({
   const [deck, setDeck] = useState<DeckMeta | null>(null)
   const [controlFailed, setControlFailed] = useState(false)
   const [index, setIndex] = useState(0)
-  const [orbit, setOrbit] = useState<OrbitDrag | null>(null)
+  const [orbit, setOrbit] = useState<SlideDrag | null>(null)
+  const [magnification, setMagnification] = useState({ percent: 100, pan: CENTER })
   const [blank, setBlank] = useState<Blank>('none')
   const [jump, setJump] = useState('')
   const [idle, setIdle] = useState(false)
@@ -130,7 +132,7 @@ export function Show({
   const [rehearse, setRehearse] = useState(false)
   const [offer, setOffer] = useState<ScreenPlan | null>(null)
   const [busy, setBusy] = useState(false)
-  const [audienceHello, setAudienceHello] = useState(0)
+  const [audienceViewport, setAudienceViewport] = useState<Viewport | null>(null)
   const [windowSize, setWindowSize] = useState({ width: window.innerWidth, height: window.innerHeight })
   const presenter = plan !== null || rehearse
 
@@ -167,6 +169,7 @@ export function Show({
       try {
         await placePresenter(next.presenter, presenterFullscreen)
         if (!alive.current) return false
+        setAudienceViewport(null)
         await openAudience(next.audience)
         if (!alive.current) return false
         setPlan(next)
@@ -290,6 +293,7 @@ export function Show({
       if (i === indexRef.current) return
       indexRef.current = i
       setOrbit(null)
+      setMagnification(({ percent }) => ({ percent, pan: CENTER }))
       setIndex(i)
     },
     [deck],
@@ -442,6 +446,18 @@ export function Show({
   const previous = useCallback(() => (blank !== 'none' ? setBlank('none') : goto(indexRef.current - 1)), [blank, goto])
   const toggleBlank = useCallback((mode: 'black' | 'white') => setBlank((b) => (b === mode ? 'none' : mode)), [])
 
+  const changeZoom = useCallback((direction: number) => {
+    wake()
+    setMagnification((old) => {
+      const percent = zoomStep(old.percent, direction)
+      return { percent, pan: clampPan(old.pan, percent) }
+    })
+  }, [wake])
+  const panSlide = useCallback((drag: SlideDrag) => {
+    if (drag.step !== indexRef.current || !Number.isFinite(drag.x) || !Number.isFinite(drag.y)) return
+    setMagnification(({ percent }) => ({ percent, pan: clampPan(drag, percent) }))
+  }, [])
+
   /** Every key, from this window or forwarded from the audience window. Returns whether it was used. */
   const handleKey = (key: string): boolean => {
     if (more) {
@@ -449,6 +465,9 @@ export function Show({
       if (key === 'Escape') return true
     }
     if ((key === 's' || key === 'S') && onSwitch) toggleSwitcher()
+    else if (key === '+' || key === '=') changeZoom(1)
+    else if (key === '-' || key === '_') changeZoom(-1)
+    else if (key === 'zoomReset') changeZoom(0)
     else if (/^[0-9]$/.test(key)) setJump((j) => (j + key).slice(0, 4))
     else if (key === 'Backspace' && jump) setJump((j) => j.slice(0, -1))
     else if (key === 'Enter' && jump) {
@@ -480,11 +499,12 @@ export function Show({
       if ((e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) && e.key !== 'Escape') return
       if ((e.key === ' ' || e.key === 'Enter') && e.target instanceof HTMLButtonElement && !jump) return
       if (e.metaKey || e.ctrlKey) {
-        // Notes text size: ⌘+ / ⌘− / ⌘0 (Ctrl on Windows).
+        // Keep the established notes shortcuts when speaker notes are visible.
         const sizes: Record<string, number> = { '=': 1, '+': 1, '-': -1, _: -1 }
         if (e.key in sizes || e.key === '0') {
           e.preventDefault()
-          setNotesSize(e.key === '0' ? NOTES_SIZE.default : notesSize + sizes[e.key] * NOTES_SIZE.step)
+          if (presenter) setNotesSize(e.key === '0' ? NOTES_SIZE.default : notesSize + sizes[e.key] * NOTES_SIZE.step)
+          else changeZoom(sizes[e.key] ?? 0)
         }
         return
       }
@@ -493,16 +513,17 @@ export function Show({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [notesSize, setNotesSize, jump])
+  }, [notesSize, setNotesSize, jump, presenter, changeZoom])
 
   // The audience window forwards its keys and clicks; it asks for the state when it opens.
   useEffect(() => onAudienceInput(({ key, drag }) => {
-    if (key !== 'orbit') keys.current(key)
+    if (key === 'pan' && drag) panSlide(drag)
+    else if (key !== 'orbit') keys.current(key)
     else if (path === SAMPLE_PATH && drag?.step === indexRef.current && Number.isFinite(drag.x) && Number.isFinite(drag.y)) {
       setOrbit(drag)
     }
-  }), [path])
-  useEffect(() => onAudienceReady(() => setAudienceHello((n) => n + 1)), [])
+  }), [path, panSlide])
+  useEffect(() => onAudienceReady(setAudienceViewport), [])
 
   // Phone remote: commands arrive already checked against the step the phone saw.
   const commands = useRef({ next, previous, goto })
@@ -627,14 +648,17 @@ export function Show({
   }, [deck, index, total, page, pages, step, blank, timer, remote.status.running, remote.status.phones])
 
   const position = path === SAMPLE_PATH && blank === 'none' ? orbit ?? { x: 0, y: 0, step: index } : undefined
+  const { percent } = magnification
+  const zoom = fixed ? magnification : { percent }
+  const canPan = fixed && percent > 100 && blank === 'none'
   // Keep the audience window in step with this one.
   useEffect(() => {
     if (!plan || !handle) return
     void sendAudienceState({
-      src: handle.src ?? null, title, fixed, index, blank, audio: soundAudio, orbit: position,
+      src: handle.src ?? null, title, fixed, zoom, index, blank, audio: soundAudio, orbit: position,
       incoming: incoming?.handle.src ? { src: incoming.handle.src, fixed: incoming.fixed } : undefined,
     })
-  }, [plan, handle, title, fixed, index, blank, orbit, audienceHello, incoming?.handle.src, incoming?.fixed, JSON.stringify(soundAudio)])
+  }, [plan, handle, title, fixed, magnification, index, blank, orbit, audienceViewport, incoming?.handle.src, incoming?.fixed, JSON.stringify(soundAudio)])
 
   const startPhoneRemote = async () => {
     setRemoteError(null)
@@ -669,7 +693,7 @@ export function Show({
   }
 
   // The deck is laid out at the audience screen's size everywhere it appears (spec §2.2).
-  const audienceSize: Viewport = plan ? cssSize(plan.audience) : windowSize
+  const audienceSize: Viewport = plan ? audienceViewport ?? cssSize(plan.audience) : windowSize
   const canvas = fixed ?? (presenter ? audienceSize : null)
   const nextIndex = total ? Math.min(index + 1, total - 1) : 0
   const atEnd = total > 0 && index >= total - 1
@@ -713,6 +737,7 @@ export function Show({
     onSwitch?.(incoming.path, indexRef.current)
     indexRef.current = 0
     setOrbit(null)
+    setMagnification({ percent: 100, pan: CENTER })
     setIndex(0)
     setJump('')
     setRoute(null)
@@ -743,6 +768,21 @@ export function Show({
   if (needsHelp || deck?.protocol === 'auto') {
     actions.push('separator', { label: t('skill.copyAdapt'), icon: <GuideIcon />, run: copyRepair })
   }
+
+  const zoomControls = (
+    <div className="slide-zoom" role="group" aria-label={t('help.slideZoom')}>
+      <PvButton label={t('present.zoomOut')} disabled={percent <= ZOOM.min} onClick={() => changeZoom(-1)}>
+        <span aria-hidden>−</span>
+      </PvButton>
+      <button className="hud-button zoom-value tabular" onMouseDown={keepFocus} onClick={() => changeZoom(0)}
+        title={t('present.zoomReset')} aria-label={`${percent}% · ${t('present.zoomReset')}`}>
+        {percent}%
+      </button>
+      <PvButton label={t(fixed ? 'present.zoomInFixed' : 'present.zoomIn')} disabled={percent >= ZOOM.max} onClick={() => changeZoom(1)}>
+        <span aria-hidden>+</span>
+      </PvButton>
+    </div>
+  )
 
   const decksButton = onSwitch && (
     <button
@@ -847,6 +887,7 @@ export function Show({
             <h2 className="pv-label">{t(rehearse ? 'presenter.rehearsal' : 'presenter.current')}</h2>
             <span className="pv-title">{step?.title || title}</span>
             {deck && <span className="pv-page tabular">{t('present.page', { page, pages })}</span>}
+            {zoomControls}
           </div>
         )}
         <DeckStage
@@ -870,6 +911,7 @@ export function Show({
           title={title}
           index={index}
           canvas={canvas}
+          zoom={zoom}
           audio={stageAudio}
           orbit={position}
           rounded={presenter}
@@ -877,7 +919,11 @@ export function Show({
           // In the presenter view the veil covers only the slide; on its own screen it covers everything.
           cover={presenter ? <div className={'show-blank ' + blank} /> : undefined}
         >
-          <OrbitSurface position={position} onDrag={setOrbit} next={next} previous={previous} />
+          <SlideSurface
+            position={canPan ? { ...magnification.pan, step: index } : position}
+            panAspect={canPan ? fixed.width / fixed.height : undefined}
+            onDrag={canPan ? panSlide : setOrbit} next={next} previous={previous}
+          />
           {!presenter && <div className={'show-blank ' + blank} />}
           {presenter && blank !== 'none' && (
             <span className="pv-blanked">{t(blank === 'black' ? 'presenter.blankedBlack' : 'presenter.blankedWhite')}</span>
@@ -910,7 +956,8 @@ export function Show({
             </div>
             <div className="pv-next-frame" style={canvas ? { aspectRatio: `${canvas.width} / ${canvas.height}` } : undefined}>
               {handle && (
-                <DeckFrame src={handle.src} srcdoc={handle.srcdoc} title={t('presenter.next')} index={nextIndex} canvas={canvas} preview>
+                <DeckFrame src={handle.src} srcdoc={handle.srcdoc} title={t('presenter.next')} index={nextIndex}
+                  canvas={canvas} zoom={fixed ? { percent, pan: CENTER } : zoom} preview>
                   {atEnd && <div className="pv-end-card">{t('presenter.endOfDeck')}</div>}
                 </DeckFrame>
               )}
@@ -1018,6 +1065,8 @@ export function Show({
           <button className="hud-button" onClick={next} aria-label={t('present.next')} title={t('present.next')}>
             <ChevronRightIcon />
           </button>
+          <span className="hud-sep" />
+          {zoomControls}
           <span className="hud-sep" />
           <span className="hud-time tabular" title={t('present.elapsed')}>
             {clock(elapsedMs)}

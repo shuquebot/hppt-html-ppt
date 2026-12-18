@@ -2,7 +2,9 @@
 // plus the events that keep the audience window in step with the presenter.
 // Every function is a no-op outside Tauri, so the interface still runs in a plain browser.
 import { inTauri } from './native'
-import type { OrbitDrag } from './samples/OrbitSurface'
+import type { SlideDrag } from './SlideSurface'
+import type { Viewport } from './presentation'
+import type { SlideZoom } from './slideZoom'
 import type { DeckAudio } from './audio'
 
 /** A connected display. Position and size are physical pixels. */
@@ -114,11 +116,12 @@ export interface AudienceState {
   title: string
   /** A fixed canvas declared by the deck; null for a responsive deck. */
   fixed: { width: number; height: number } | null
+  zoom: SlideZoom
   index: number
   blank: 'none' | 'black' | 'white'
   /** Sound settings for the deck: this is the copy the audience hears. */
   audio: DeckAudio
-  orbit?: OrbitDrag
+  orbit?: SlideDrag
 }
 
 /** Readiness of the incoming deck, or sound information from the live deck. */
@@ -130,7 +133,7 @@ export interface AudienceReport {
 /** Input on the audience screen, forwarded to the presenter. */
 export interface AudienceInput {
   key: string
-  drag?: OrbitDrag
+  drag?: SlideDrag
 }
 
 const STATE = 'hppt-audience-state'
@@ -159,8 +162,12 @@ async function emit(event: string, payload?: unknown): Promise<void> {
 
 export const sendAudienceState = (state: AudienceState) => emit(STATE, state)
 export const onAudienceState = (handler: (state: AudienceState) => void) => listenTo(STATE, handler)
-export const sendAudienceReady = () => emit(READY)
-export const onAudienceReady = (handler: () => void) => listenTo<unknown>(READY, () => handler())
+// Actual CSS dimensions can change after the native window opens or moves to another display.
+export const sendAudienceReady = () => emit(READY, { width: window.innerWidth, height: window.innerHeight })
+export const onAudienceReady = (handler: (size: Viewport) => void) =>
+  listenTo<Viewport>(READY, (size) => {
+    if (size && Number.isInteger(size.width) && Number.isInteger(size.height) && size.width > 0 && size.height > 0) handler(size)
+  })
 export const sendAudienceInput = (input: AudienceInput) => emit(INPUT, input)
 export const sendAudienceReport = (report: AudienceReport) => emit(REPORT, report)
 export const onAudienceReport = (handler: (report: AudienceReport) => void) =>

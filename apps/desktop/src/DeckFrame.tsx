@@ -1,7 +1,8 @@
 // One running instance of a deck in a sandboxed frame, driven only through the HPPT bridge.
 // The single-screen stage, the audience window and the presenter's previews each use one.
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
-import type { OrbitDrag } from './samples/OrbitSurface'
+import type { SlideDrag } from './SlideSurface'
+import { slidePlacement, type SlideZoom } from './slideZoom'
 import type { Viewport } from './presentation'
 import { serveMicrophone } from './microphone'
 import { SILENT_COPY, type DeckAudio } from './audio'
@@ -15,6 +16,7 @@ export function DeckFrame({
   title,
   index,
   canvas,
+  zoom,
   audio = SILENT_COPY,
   orbit,
   preview = false,
@@ -37,6 +39,7 @@ export function DeckFrame({
    * Previews pass the audience screen's size so a responsive deck keeps the same layout.
    */
   canvas: Viewport | null
+  zoom?: SlideZoom
   /**
    * Sound settings for this copy (spec §7). Defaults to silent: only the copy the audience
    * hears is given real output and microphone settings. Previews are always silent.
@@ -45,7 +48,7 @@ export function DeckFrame({
   /** A silent copy for the presenter: no autoplay, no pointer input. */
   preview?: boolean
   editing?: boolean
-  orbit?: OrbitDrag
+  orbit?: SlideDrag
   staging?: boolean
   onPrepared?: () => void
   /** Rounded corners, as the presenter view shows its slides. */
@@ -180,9 +183,7 @@ export function DeckFrame({
   }, [staging, loaded, ready])
 
   const visible = ready > 0 || loaded
-  const place = canvas
-    ? { width: canvas.width, height: canvas.height, transform: `translate(-50%, -50%) scale(${scale})` }
-    : { width: '100%', height: '100%', transform: 'translate(-50%, -50%)' }
+  const place = slidePlacement(canvas, scale, rounded && canvas ? RADIUS : 0, zoom)
   return (
     <div className={staging ? 'deck-box staging' : 'deck-box'} ref={boxRef} aria-hidden={staging || undefined}>
       {(src || srcdoc) && (
@@ -207,13 +208,11 @@ export function DeckFrame({
             ...place,
             transition: staging ? 'none' : undefined,
             opacity: visible && (!canvas || scale > 0) ? 1 : 0,
-            // Rounded on the frame itself: the box does not clip (see app.css).
-            borderRadius: rounded && canvas && scale > 0 ? RADIUS / scale : undefined,
           }}
         />
       )}
       {cover && (
-        <div className="deck-cover" style={{ ...place, borderRadius: rounded && canvas && scale > 0 ? RADIUS / scale : undefined }}>
+        <div className="deck-cover" style={place}>
           {cover}
         </div>
       )}

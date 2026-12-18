@@ -23,7 +23,7 @@ import {
 
 type Tab = 'general' | 'audio' | 'help' | 'about'
 
-const VERSION = '0.2.0'
+const VERSION = '0.2.1'
 
 export function Settings({ onClose, onSample }: { onClose: () => void; onSample: () => void }) {
   const { t } = usePrefs()
@@ -510,6 +510,7 @@ function Help({ onSample }: { onSample: () => void }) {
     ['help.goto', [t('key.digits'), t('key.return')]],
     ['help.presenterView', ['X']],
     ['help.key.switcher', ['S']],
+    ['help.slideZoom', ['+', '−']],
     ['help.notesSize', [shortcut('+'), shortcut('−')]],
     ['help.decks', ['D']],
     ['help.end', ['Esc']],

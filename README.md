@@ -28,6 +28,7 @@ We wanted a file that could travel from a laptop to a conference room without an
 |---|---|
 | Advance one step, including a reveal | Right arrow or Space |
 | Return to the previous step | Left arrow |
+| Zoom the slide | Press + or −, or use the zoom controls. Click the percentage to reset to 100%. Drag a magnified fixed canvas to pan. |
 | Jump to a step | Type its number and press Enter |
 | Switch to another speaker’s deck | S, then choose and confirm a deck |
 | Blank the audience display | B for black, W for white |
