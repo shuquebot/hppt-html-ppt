@@ -29,6 +29,7 @@ We wanted a file that could travel from a laptop to a conference room without an
 | Advance one step, including a reveal | Right arrow or Space |
 | Return to the previous step | Left arrow. Compatible decks replay the entrance unless you move through steps rapidly. |
 | Replay the current step | Press R or click Replay in the presenter controls. |
+| Start a blocked video | HPPT retries automatically by default. If prompted, press Space or select Play video on the presenter screen or paired phone. |
 | Improve 3D performance on high-density displays | Enable “Prefer smoother 3D” in Advanced settings before presenting. This lowers the rendering resolution of compatible canvases. |
 | Zoom the slide | Press + or −, or use the zoom controls. Click the percentage to reset to 100%. Drag a magnified fixed canvas to pan. |
 | Jump to a step | Type its number and press Enter |

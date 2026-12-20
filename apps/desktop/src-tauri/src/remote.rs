@@ -8,10 +8,10 @@
 //!
 //! Protocol (JSON text frames, at most 4 KiB from the phone):
 //! - phone → host: `{type:"pair", code}`, `{type:"hello", secret}`, `{type:"ping"}`,
-//!   and commands `{op:"next"|"prev"|"goto"|"black"|"white", from, index?, seq}`.
+//!   and commands `{op:"next"|"prev"|"goto"|"black"|"white"|"play", from, index?, video?, seq}`.
 //! - host → phone: `{type:"paired", secret}`, `{type:"error", code, left?}`, `{type:"pong"}`,
 //!   `{type:"received", seq}`, `{type:"bye"}` and `{type:"state", title, step, total, page, pages, note, nextTitle,
-//!   elapsedMs, paused, blank, rejected?}` where `step` is the zero-based step index.
+//!   elapsedMs, paused, video, blank, rejected?}` where `step` is the zero-based step index.
 
 use std::collections::{HashMap, VecDeque};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -109,6 +109,8 @@ pub struct PublishState {
     pub next_title: String,
     pub elapsed_ms: u64,
     pub paused: bool,
+    /// Nonzero only while the active output is waiting for a manual video start.
+    pub video: u32,
     pub blank: Blank,
 }
 
@@ -118,6 +120,7 @@ pub enum Op {
     Next,
     Prev,
     Goto,
+    Play,
     Black,
     White,
 }
@@ -130,6 +133,8 @@ pub struct Command {
     pub from: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub index: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub video: Option<u32>,
     #[serde(skip)]
     pub seq: u64,
 }
@@ -143,6 +148,7 @@ struct Inbound {
     op: Option<Op>,
     from: Option<u32>,
     index: Option<u32>,
+    video: Option<u32>,
     seq: Option<u64>,
     code: Option<String>,
     secret: Option<String>,
@@ -167,6 +173,7 @@ fn state_message(s: &PublishState) -> Value {
         "nextTitle": truncate(&s.next_title, MAX_TITLE),
         "elapsedMs": s.elapsed_ms,
         "paused": s.paused,
+        "video": s.video,
         "blank": s.blank,
     })
 }
@@ -374,6 +381,17 @@ impl Hub {
                 }
                 self.step = Some(index);
                 self.blank = Blank::None;
+            }
+            Op::Play => {
+                let state = self.state.as_ref()?;
+                if state.video == 0
+                    || cmd.video != Some(state.video)
+                    || self.blank != Blank::None
+                    || self.step != Some(state.step)
+                    || cmd.from != self.step
+                {
+                    return None;
+                }
             }
             Op::Black | Op::White => {}
         }
@@ -665,10 +683,16 @@ fn handle_text(shared: &Shared, id: u64, may_pair: bool, raw: &str) -> (Vec<Mess
         let Some(seq) = msg.seq.filter(|&s| s <= (1 << 53)) else {
             return (vec![text(&error_message("bad_request"))], false);
         };
-        if matches!(op, Op::Next | Op::Prev) && msg.from.is_none() {
+        if matches!(op, Op::Next | Op::Prev | Op::Play) && msg.from.is_none() {
             return (vec![text(&error_message("bad_request"))], false);
         }
-        let cmd = Command { op, from: msg.from, index: if op == Op::Goto { msg.index } else { None }, seq };
+        let cmd = Command {
+            op,
+            from: msg.from,
+            index: if op == Op::Goto { msg.index } else { None },
+            video: if op == Op::Play { msg.video } else { None },
+            seq,
+        };
         if let Some(cmd) = hub.command(&secret, cmd) {
             drop(hub);
             (shared.sink)(EVENT_COMMAND, serde_json::to_value(&cmd).unwrap_or(Value::Null));
@@ -976,7 +1000,7 @@ mod tests {
     use tokio_tungstenite::tungstenite::Message as WsMessage;
 
     fn cmd(op: Op, from: Option<u32>, seq: u64) -> Command {
-        Command { op, from, index: None, seq }
+        Command { op, from, index: None, video: None, seq }
     }
 
     fn hub_with_conns(n: u64) -> Hub {
@@ -1059,6 +1083,25 @@ mod tests {
     }
 
     #[test]
+    fn video_retry_is_bound_to_the_current_failure_and_never_changes_step() {
+        let mut hub = hub_with_conns(1);
+        let code = hub.code().to_owned();
+        let secret = hub.pair(1, &code).unwrap();
+        let play = |video, seq| Command { video: Some(video), ..cmd(Op::Play, Some(3), seq) };
+        hub.publish(state(3, 8));
+        assert!(hub.command(&secret, play(0, 1)).is_none());
+        assert_eq!(hub.publish(PublishState { video: 7, ..state(3, 8) })["video"], 7);
+        assert!(hub.command(&secret, play(6, 2)).is_none());
+        assert!(hub.command(&secret, play(7, 3)).is_some());
+        assert!(hub.command(&secret, play(7, 3)).is_none());
+        assert_eq!(hub.step, Some(3));
+        hub.publish(PublishState { video: 7, blank: Blank::Black, ..state(3, 8) });
+        assert!(hub.command(&secret, play(7, 4)).is_none());
+        hub.publish(PublishState { video: 7, ..state(4, 8) });
+        assert!(hub.command(&secret, play(7, 5)).is_none());
+    }
+
+    #[test]
     fn next_from_a_stale_step_is_ignored() {
         let mut hub = hub_with_conns(1);
         let code = hub.code().to_owned();
@@ -1106,7 +1149,7 @@ mod tests {
         let code = hub.code().to_owned();
         let secret = hub.pair(1, &code).unwrap();
         hub.publish(state(0, 5));
-        let goto = |index, seq| Command { op: Op::Goto, from: Some(0), index: Some(index), seq };
+        let goto = |index, seq| Command { op: Op::Goto, from: Some(0), index: Some(index), video: None, seq };
         assert!(hub.command(&secret, goto(5, 1)).is_none());
         assert!(hub.command(&secret, goto(4, 2)).is_some());
         assert_eq!(hub.step, Some(4));
@@ -1256,6 +1299,31 @@ mod tests {
         assert!(tokio_tungstenite::connect_async(format!("ws://127.0.0.1:{}/ws/{}", server.port(), "0".repeat(32)))
             .await
             .is_err());
+        server.stop();
+    }
+
+    #[tokio::test]
+    async fn paired_phone_can_start_only_the_waiting_video() {
+        let (server, events) = start_test_server().await;
+        let (token, code) = {
+            let hub = server.hub();
+            (hub.token().to_owned(), hub.code().to_owned())
+        };
+        server.publish(PublishState { video: 9, ..state(3, 8) });
+        let mut phone = connect(server.port(), &token).await;
+        let play = json!({ "op": "play", "video": 9, "from": 3, "seq": 1 });
+        send(&mut phone, play.clone()).await;
+        assert_eq!(recv(&mut phone).await.unwrap()["code"], "not_paired");
+        send(&mut phone, json!({ "type": "pair", "code": code })).await;
+        assert_eq!(recv(&mut phone).await.unwrap()["type"], "paired");
+        assert_eq!(recv(&mut phone).await.unwrap()["video"], 9);
+        send(&mut phone, play).await;
+        assert_eq!(wait_for_command(&events).await.unwrap(), json!({ "op": "play", "from": 3, "video": 9 }));
+        assert_eq!(recv(&mut phone).await.unwrap()["type"], "received");
+        server.publish(state(3, 8));
+        let current = recv(&mut phone).await.unwrap();
+        assert_eq!(current["step"], 3);
+        assert_eq!(current["video"], 0);
         server.stop();
     }
 

@@ -36,6 +36,7 @@ export interface RemoteState {
   nextTitle: string
   elapsedMs: number
   paused: boolean
+  video: number
   blank: RemoteBlank
 }
 
@@ -46,6 +47,7 @@ export interface RemoteState {
  */
 export type RemoteCommand =
   | { op: 'next' | 'prev'; from: number }
+  | { op: 'play'; from: number; video: number }
   | { op: 'goto'; from: number | null; index: number }
   | { op: 'black' | 'white'; from: number | null }
 
@@ -103,7 +105,7 @@ function listenTo<T>(event: string, handler: (payload: T) => void): () => void {
   }
 }
 
-const OPS = new Set(['next', 'prev', 'goto', 'black', 'white'])
+const OPS = new Set(['next', 'prev', 'goto', 'play', 'black', 'white'])
 
 /** Calls `handler` for each command from a phone. Returns an unsubscribe function. */
 export function onRemoteCommand(handler: (command: RemoteCommand) => void): () => void {

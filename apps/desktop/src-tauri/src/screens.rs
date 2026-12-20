@@ -212,17 +212,22 @@ fn fill(window: &WebviewWindow, screen: &Screen) -> tauri::Result<()> {
 pub async fn audience_open(app: AppHandle, screen: Screen) -> Result<(), String> {
     let window = match app.get_webview_window(AUDIENCE) {
         Some(w) => w,
-        None => WebviewWindowBuilder::new(&app, AUDIENCE, WebviewUrl::App("index.html".into()))
-            .title("HPPT")
-            .decorations(false)
-            .resizable(false)
-            .shadow(false)
-            .focused(false)
-            .visible(false)
-            .skip_taskbar(true)
-            .background_color(tauri::window::Color(0, 0, 0, 255))
-            .build()
-            .map_err(err)?,
+        None => {
+            let window = WebviewWindowBuilder::new(&app, AUDIENCE, WebviewUrl::App("index.html".into()))
+                .title("HPPT")
+                .decorations(false)
+                .resizable(false)
+                .shadow(false)
+                .focused(false)
+                .visible(false)
+                .skip_taskbar(true)
+                .background_color(tauri::window::Color(0, 0, 0, 255))
+                .build()
+                .map_err(err)?;
+            #[cfg(target_os = "macos")]
+            crate::macos::install_video(&window);
+            window
+        }
     };
     let _ = set_full(&window, false);
     move_into(&window, &screen).map_err(err)?;

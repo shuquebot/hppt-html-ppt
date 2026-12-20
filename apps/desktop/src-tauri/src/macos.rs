@@ -8,6 +8,19 @@ use objc2_app_kit::{NSWindow, NSWindowButton};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+/// Register once per web view, before a presentation can create its frames.
+pub fn install_video(window: &tauri::WebviewWindow) {
+    let _ = window.with_webview(|webview| {
+        extern "C" {
+            fn hppt_install_video(view: *mut std::ffi::c_void, script: *const std::ffi::c_char);
+        }
+        let script = concat!(include_str!("video.js"), "\0");
+        // SAFETY: Tauri provides a live WKWebView on the main thread. The
+        // null-terminated source has static lifetime and is copied by WebKit.
+        unsafe { hppt_install_video(webview.inner(), script.as_ptr().cast()) };
+    });
+}
+
 /// Match --toolbar-height and --space-6 in the desktop UI.
 const TOOLBAR_HEIGHT: f64 = 64.0;
 const LIGHTS_X: f64 = 24.0;

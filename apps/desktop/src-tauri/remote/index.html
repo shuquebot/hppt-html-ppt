@@ -161,6 +161,15 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
+  .play-video {
+    flex: none;
+    min-block-size: var(--touch);
+    border-radius: var(--radius-md);
+    color: var(--accent);
+    background: var(--fill-2);
+    font-weight: 600;
+  }
+  .play-video:active:not(:disabled) { background: var(--fill-3); }
   .notes.empty { color: var(--label-3); }
   .up-next {
     margin: 0;
@@ -221,6 +230,7 @@
   </header>
   <p class="deck-title" id="title"></p>
   <div class="notes" id="notes" tabindex="0" role="region" data-t-label="notes"></div>
+  <button id="play" class="play-video" type="button" aria-live="polite" hidden></button>
   <div class="up-next">
     <span class="label" data-t="upNext"></span>
     <span class="value" id="next-title"></span>
@@ -261,6 +271,8 @@
       noNotes: 'No notes for this step.',
       upNext: 'Up next',
       lastStep: 'End of deck',
+      playVideo: '▶  Play video',
+      starting: 'Starting video…',
       next: 'Next',
       previous: 'Previous',
       black: 'Black screen',
@@ -291,6 +303,8 @@
       noNotes: '此步没有备注。',
       upNext: '接下来',
       lastStep: '已是最后一步',
+      playVideo: '▶  播放视频',
+      starting: '正在启动视频…',
       next: '下一步',
       previous: '上一步',
       black: '黑屏',
@@ -500,6 +514,7 @@
           nextTitle: String(m.nextTitle || ''),
           elapsedMs: Math.max(0, Number(m.elapsedMs) || 0),
           paused: m.paused === true,
+          video: Number.isSafeInteger(m.video) && m.video > 0 ? m.video : 0,
           blank: m.blank === 'black' || m.blank === 'white' ? m.blank : 'none',
         };
         receivedAt = Date.now();
@@ -649,6 +664,22 @@
   }
   $('black').addEventListener('click', () => command('black'));
 
+  // A play request never enters the navigation queue. Only the output's state
+  // can dismiss this button. A receipt is not evidence that the movie started.
+  let startingVideo = 0;
+  let videoTimer;
+  $('play').addEventListener('click', () => {
+    if (!paired || !state?.video || $('play').hidden || $('play').disabled) return;
+    seq += 1;
+    sessionStorage.setItem(SEQ_KEY, String(seq));
+    if (!send({ op: 'play', from: state.step, video: state.video, seq })) return;
+    haptic();
+    startingVideo = state.video;
+    clearTimeout(videoTimer);
+    videoTimer = setTimeout(() => { startingVideo = 0; render(); }, 5500);
+    render();
+  });
+
   // Decide who owns the entire gesture at touchstart. Scrollable notes keep
   // their native scrolling, even at the ends. Controls only respond to taps.
   let stroke = null;
@@ -699,6 +730,10 @@
 
   function render() {
     screens.remote.classList.toggle('offline', !paired);
+    if (!paired || state?.video !== startingVideo) startingVideo = 0;
+    $('play').hidden = !paired || !state?.video || state.blank !== 'none' || !!pending;
+    $('play').disabled = !!startingVideo;
+    $('play').textContent = startingVideo ? S.starting : S.playVideo;
     $('conn').textContent = !paired ? S.reconnecting : pending?.received ? S.received : pending ? S.syncing : '';
     if (!state) {
       $('next').disabled = $('prev').disabled = $('black').disabled = true;

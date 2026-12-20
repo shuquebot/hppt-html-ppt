@@ -79,9 +79,17 @@ export function Audience() {
           renderMode={state.smooth3D ? 'smooth' : undefined}
           canvas={state.fixed}
           zoom={state.zoom}
+          videoOutput
+          videoRetry={state.videoRetry}
+          videoRequest={state.videoRequest}
+          videoClicks={blank === 'none'}
           audio={state.audio}
           orbit={state.orbit}
           onMessage={(data) => {
+            if (data.type === 'video' && data.index === state.index && state.src) {
+              void sendAudienceReport({ type: 'video', src: state.src, index: state.index,
+                status: typeof data.status === 'string' ? data.status.slice(0, 20) : undefined })
+            }
             // Sound reports go to the presenter, which tells the user. Only plain strings are passed on.
             if (typeof data.type === 'string' && REPORTED.includes(data.type)) {
               void sendAudienceReport({

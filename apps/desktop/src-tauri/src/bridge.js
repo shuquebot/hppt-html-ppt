@@ -384,7 +384,10 @@
     if (message && message.hppt === 1 && message.type === 'audio') return configureAudio(message)
     // A step thumbnail is requested only after the show has identified this deck.
     if (message && message.hppt === 1 && message.type === 'step-preview') WAIT_AFTER_LOAD_MS = 250
+    if (message && message.hppt === 1 && message.type === 'retry-video' && message.index === videoStep) return retryBlocked(false)
     if (!message || message.hppt !== 1 || message.type !== 'goto') return
+    leaveVideos(message.index)
+    scheduleAutoplay()
     var finished = false
     function finish(ok) {
       if (finished) return
@@ -575,7 +578,173 @@
     if (!mediaState.muted || !mediaState.volume) mediaState = null
   }
 
+  // Recover only videos the live deck actually tried to play. Preserve play()'s
+  // promise so the deck's own fallback UI never flashes during a successful retry.
+  var videoLive = false
+  var retryVideo = false
+  var videoStep = 0
+  var videoEpoch = 0
+  var videoOutput = false
+  var blockedVideos = new Map()
+  var retries = new Map()
+  var attempts = new WeakMap()
+  var autoplayTimer
+  var handledAutoplay = new WeakSet()
+
+  // Declarative autoplay can fail without a rejected play() promise. Give
+  // WebKit first chance, then try once for a visible, never-started element.
+  function scheduleAutoplay() {
+    if (!videoLive || !document.querySelector('video[autoplay]')) return
+    clearTimeout(autoplayTimer)
+    autoplayTimer = setTimeout(function () {
+      // A non-key projector WKWebView may report document.hidden even on stage.
+      if (!videoLive) return
+      document.querySelectorAll('video[autoplay]').forEach(function (el) {
+        if (handledAutoplay.has(el) || attempts.has(el) || !el.paused || el.ended || el.currentTime) return
+        var rect = el.getBoundingClientRect()
+        if (!rect.width || !rect.height || rect.bottom <= 0 || rect.right <= 0 || rect.top >= innerHeight || rect.left >= innerWidth) return
+        for (var node = el; node; node = node.parentElement) {
+          if (hidden(node) || node.getAttribute('aria-hidden') === 'true') return
+        }
+        handledAutoplay.add(el)
+        el.play().catch(function () {})
+      })
+    }, 350)
+  }
+
+  function videoStatus(status) {
+    if (videoLive) post({ type: 'video', status: status, index: videoStep })
+  }
+
+  function cancelVideo(el) {
+    attempts.delete(el)
+    blockedVideos.delete(el)
+    var cancel = retries.get(el)
+    if (cancel) cancel()
+  }
+
+  function leaveVideos(index) {
+    videoEpoch++
+    videoStep = index
+    blockedVideos.clear()
+    retries.forEach(function (cancel) { cancel() })
+    videoStatus('idle')
+  }
+
+  function recoverVideo(el, error, manual) {
+    if (!videoLive || !el.isConnected || !el.paused) return Promise.reject(error)
+    return new Promise(function (resolve, reject) {
+      function finish(failure) {
+        if (retries.get(el) !== cancel) return
+        retries.delete(el)
+        if (videoOutput) blockedVideos.delete(el)
+        clearTimeout(timer)
+        el.removeEventListener('playing', success)
+        el.removeEventListener('hppt-video-failed', blocked)
+        el.removeEventListener('error', failed)
+        if (failure) {
+          if (timer) el.dispatchEvent(new Event('hppt-video-cancel', { composed: true }))
+          reject(failure)
+        } else resolve()
+      }
+      function success() { finish() }
+      function cancel() { finish(domError('AbortError', 'Playback cancelled')) }
+      function blocked() {
+        if (retries.get(el) !== cancel) return
+        clearTimeout(timer)
+        // Keep the deck's play promise pending on the public output. Rejecting
+        // here would make the deck put its own retry dialog over the poster.
+        blockedVideos.set(el, videoOutput ? request : null)
+        if (videoOutput && !el.poster && el.readyState < 2) el.preload = 'auto'
+        videoStatus('blocked')
+        if (!videoOutput) finish(error)
+      }
+      function failed() {
+        videoStatus('error')
+        finish(el.error || error)
+      }
+      var timer
+      function request(direct) {
+        clearTimeout(timer)
+        timer = setTimeout(function () {
+          if (el.paused) blocked()
+          else success()
+        }, 5000)
+        if (direct) nativePlay.call(el).catch(blocked)
+        else if (el.dispatchEvent(new Event('hppt-video-request', { composed: true, cancelable: true }))) blocked()
+      }
+      retries.set(el, cancel)
+      el.addEventListener('playing', success)
+      el.addEventListener('hppt-video-failed', blocked)
+      el.addEventListener('error', failed)
+      if (!manual && !retryVideo) blocked()
+      else request(false)
+    })
+  }
+
+  function retryBlocked(direct) {
+    Array.from(blockedVideos.keys()).forEach(function (el) {
+      var resume = blockedVideos.get(el)
+      blockedVideos.delete(el)
+      if (!el.isConnected || !el.paused) {
+        if (!el.isConnected) cancelVideo(el)
+        if (!blockedVideos.size) videoStatus('idle')
+        return
+      }
+      if (resume) resume(direct)
+      else if (direct) el.play().catch(function () {})
+      else recoverVideo(el, domError('NotAllowedError', 'Playback blocked'), true).catch(function () {})
+    })
+  }
+
+  // A genuine click inside a blocked frame is consumed before the deck's own
+  // navigation handlers. The host restores its normal click shield on playback.
+  window.addEventListener('click', function (event) {
+    if (!event.isTrusted || !blockedVideos.size || !videoLive) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    retryBlocked(true)
+  }, true)
+
+  function playVideo(el, args) {
+    cancelVideo(el)
+    var epoch = videoEpoch
+    var token = {}
+    attempts.set(el, token)
+    return nativePlay.apply(el, args).catch(function (error) {
+      if (error.name !== 'NotAllowedError') {
+        if (error.name === 'NotSupportedError' && epoch === videoEpoch && attempts.get(el) === token) videoStatus('error')
+        throw error
+      }
+      // A first-slide script can run before the initial host configuration.
+      return whenConfigured().then(function () {
+        if (epoch !== videoEpoch || attempts.get(el) !== token) throw error
+        return recoverVideo(el, error, false)
+      })
+    })
+  }
+
   if (mediaState) {
+    var nativePause = MediaProto.pause
+    MediaProto.pause = function () {
+      if (this instanceof HTMLVideoElement) {
+        if (this.autoplay) handledAutoplay.add(this)
+        var wasBlocked = blockedVideos.has(this)
+        cancelVideo(this)
+        if (wasBlocked && !blockedVideos.size) videoStatus('idle')
+      }
+      return nativePause.call(this)
+    }
+    document.addEventListener('loadedmetadata', function (event) {
+      if (event.target instanceof HTMLVideoElement && event.target.autoplay) scheduleAutoplay()
+    }, true)
+    document.addEventListener('playing', function (event) {
+      if (event.target instanceof HTMLVideoElement) {
+        handledAutoplay.add(event.target)
+        blockedVideos.delete(event.target)
+        videoStatus(blockedVideos.size ? 'blocked' : 'playing')
+      }
+    }, true)
     var nativePlay = MediaProto.play
     MediaProto.play = function () {
       // A next-step preview must not decode a second movie in the background.
@@ -585,10 +754,10 @@
       noteSound()
       applyMedia(el)
       var pending = pendingSink.get(el)
-      if (!pending) return nativePlay.apply(el, args)
-      return pending.then(function () {
-        return nativePlay.apply(el, args)
-      })
+      var start = function () {
+        return el instanceof HTMLVideoElement ? playVideo(el, args) : nativePlay.apply(el, args)
+      }
+      return pending ? pending.then(start) : start()
     }
     // Decks never choose the output (spec §7.1): the host does.
     if (nativeMediaSink) {
@@ -782,6 +951,10 @@
   function configureAudio(message) {
     // Keep a preloaded deck muted and its device requests pending until handoff.
     if (message.staging) return
+    videoLive = message.videoLive === true && !message.preview
+    videoOutput = videoLive && message.videoOutput === true
+    retryVideo = videoLive && message.videoRetry === true
+    scheduleAutoplay()
     var next = readConfig(message)
     var sinkChanged = !configured || next.sinkId !== sound.sinkId || next.sinkLabel !== sound.sinkLabel
     sound = next
@@ -964,6 +1137,7 @@
     loadedAt = Date.now()
   })
   function start() {
+    scheduleAutoplay()
     reportViewport()
     poll()
   }
