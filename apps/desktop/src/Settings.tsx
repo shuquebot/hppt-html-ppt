@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { LOCALES, type LocalePreference, type MessageKey } from '@hppt/ui/i18n'
 import type { Appearance } from '@hppt/ui/theme'
 import { usePrefs } from './prefs'
-import { closeDeck, inTauri, openDeckSource, openWebsite, shortcut, website, type DeckHandle } from './native'
-import { displayKey, listScreens, planScreens, sameScreen, type ScreenList } from './screens'
+import { closeDeck, inTauri, isMac, openDeckSource, openWebsite, shortcut, website, type DeckHandle } from './native'
+import { displayKey, listScreens, lowPower, powerHint, planScreens, sameScreen, type ScreenList } from './screens'
 import { DeckFrame } from './DeckFrame'
 import { ChevronRightIcon } from './icons'
 import {
@@ -23,7 +23,7 @@ import {
 
 type Tab = 'general' | 'audio' | 'help' | 'about'
 
-const VERSION = '0.2.2'
+const VERSION = '0.2.3'
 
 export function Settings({ onClose, onSample }: { onClose: () => void; onSample: () => void }) {
   const { t } = usePrefs()
@@ -185,15 +185,34 @@ function AudienceScreen() {
   )
 }
 
-export function ShowSetup({ name, onStart, onCancel }: { name: string; onStart: (allowMic: boolean) => void; onCancel: () => void }) {
+export function ShowSetup({ path, name, onStart, onCancel }: { path: string; name: string; onStart: (allowMic: boolean) => void; onCancel: () => void }) {
   const { t, audienceScreen, setAudienceScreen, presenterFullscreen, setPresenterFullscreen, smooth3D, setSmooth3D,
-    audioOutput, setAudioOutput, microphone, setMicrophone } = usePrefs()
+    videoRetry, setVideoRetry, audioOutput, setAudioOutput, microphone, setMicrophone } = usePrefs()
   const [output, setOutput] = useState(audioOutput)
   const [mic, setMic] = useState(microphone)
   const [allowMic, setAllowMic] = useState(false)
   const list = useDisplays()
   const dialog = useRef<HTMLDialogElement>(null)
   const [choice, setChoice] = useState<string | null>(null)
+  const [retry, setRetry] = useState(videoRetry)
+  const [savingPower, setSavingPower] = useState(false)
+  const [hint, setHint] = useState<MessageKey>()
+  useEffect(() => {
+    if (!savingPower) return
+    let alive = true
+    void powerHint(path).then((kind) => {
+      if (alive) setHint(kind === 'video' ? 'setup.lowVideo' : kind === 'graphics' ? 'setup.lowGraphics' : undefined)
+    })
+    return () => { alive = false }
+  }, [path, savingPower])
+  useEffect(() => {
+    if (!inTauri || !isMac) return
+    let alive = true
+    const refresh = () => lowPower().then((on) => { if (alive) setSavingPower(on) })
+    void refresh()
+    const timer = setInterval(refresh, 3000)
+    return () => { alive = false; clearInterval(timer) }
+  }, [])
   const [fullscreen, setFullscreen] = useState(presenterFullscreen)
   const [smooth, setSmooth] = useState(smooth3D)
   const [advanced, setAdvanced] = useState(false)
@@ -216,6 +235,7 @@ export function ShowSetup({ name, onStart, onCancel }: { name: string; onStart: 
         if (!ready || !choice) return
         // A temporarily disconnected projector must not erase the saved preference.
         if (list.screens.length > 1) setAudienceScreen(choice)
+        setVideoRetry(retry)
         setPresenterFullscreen(fullscreen)
         setSmooth3D(smooth)
         setAudioOutput(output)
@@ -240,6 +260,7 @@ export function ShowSetup({ name, onStart, onCancel }: { name: string; onStart: 
             <span className="field-label">{t('settings.language')}</span>
             <LanguageSelect />
           </label>
+          {savingPower && hint && <p className="field-note" role="status">{t(hint)}</p>}
           <div className="setup-advanced">
             <button
               type="button"
@@ -264,6 +285,13 @@ export function ShowSetup({ name, onStart, onCancel }: { name: string; onStart: 
                       aria-describedby="smooth-hint" onChange={(e) => setSmooth(e.target.checked)} />
                   </label>
                   <p className="field-note" id="smooth-hint">{t('setup.smoothHint')}</p>
+                  {inTauri && isMac && (
+                    <label className="field-row">
+                      <span className="field-label">{t('setup.videoRetry')}</span>
+                      <input className="switch" type="checkbox" role="switch" checked={retry}
+                        onChange={(e) => setRetry(e.target.checked)} />
+                    </label>
+                  )}
                   <AudioControls output={output} onOutput={setOutput} mic={mic} onMic={(choice) => {
                     setMic(choice)
                     setAllowMic(false)

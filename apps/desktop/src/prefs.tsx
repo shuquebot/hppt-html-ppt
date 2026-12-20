@@ -15,6 +15,7 @@ interface Prefs {
   appearance: Appearance
   /** Display key, legacy monitor name, 'auto' or 'single'. */
   audienceScreen: string
+  videoRetry: boolean
   presenterFullscreen: boolean
   smooth3D: boolean
   notesSize: number
@@ -42,6 +43,7 @@ function load(): Prefs {
       language: raw.language === 'en' || raw.language === 'zh-CN' ? raw.language : 'system',
       appearance: raw.appearance === 'light' || raw.appearance === 'dark' ? raw.appearance : 'system',
       audienceScreen: typeof raw.audienceScreen === 'string' && raw.audienceScreen ? raw.audienceScreen.slice(0, 200) : 'auto',
+      videoRetry: raw.videoRetry !== false,
       presenterFullscreen: raw.presenterFullscreen === true,
       smooth3D: raw.smooth3D === true,
       notesSize: typeof raw.notesSize === 'number' && Number.isFinite(raw.notesSize) ? clampNotes(raw.notesSize) : NOTES_SIZE.default,
@@ -53,6 +55,7 @@ function load(): Prefs {
       language: 'system',
       appearance: 'system',
       audienceScreen: 'auto',
+      videoRetry: true,
       presenterFullscreen: false,
       smooth3D: false,
       notesSize: NOTES_SIZE.default,
@@ -67,6 +70,7 @@ interface PrefsContext extends Prefs {
   setLanguage(language: LocalePreference): void
   setAppearance(appearance: Appearance): void
   setAudienceScreen(name: string): void
+  setVideoRetry(enabled: boolean): void
   setPresenterFullscreen(fullscreen: boolean): void
   setSmooth3D(enabled: boolean): void
   setNotesSize(size: number): void
@@ -110,6 +114,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
     setLanguage: (language) => setPrefs((p) => ({ ...p, language })),
     setAppearance: (appearance) => setPrefs((p) => ({ ...p, appearance })),
     setAudienceScreen: (audienceScreen) => setPrefs((p) => ({ ...p, audienceScreen: audienceScreen || 'auto' })),
+    setVideoRetry: (videoRetry) => setPrefs((p) => ({ ...p, videoRetry })),
     setPresenterFullscreen: (presenterFullscreen) => setPrefs((p) => ({ ...p, presenterFullscreen })),
     setSmooth3D: (smooth3D) => setPrefs((p) => ({ ...p, smooth3D })),
     setNotesSize: (size) => setPrefs((p) => ({ ...p, notesSize: clampNotes(size) })),

@@ -107,10 +107,15 @@ export function Show({
   onAdapt: () => void
   onFail: (error: DeckOpenError) => void
 }) {
-  const { t, audienceScreen, presenterFullscreen, smooth3D, notesSize, setNotesSize, audioOutput, microphone: savedMic } = usePrefs()
+  const { t, videoRetry, audienceScreen, presenterFullscreen, smooth3D, notesSize, setNotesSize, audioOutput, microphone: savedMic } = usePrefs()
   const microphone = allowMic ? savedMic : 'off'
   const [handle, setHandle] = useState<DeckHandle | null>(null)
   const [deck, setDeck] = useState<DeckMeta | null>(null)
+  const [videoRequest, setVideoRequest] = useState(0)
+  const [{ status: videoStatus, ticket }, setVideo] = useState({ status: 'idle', ticket: 0 })
+  const reportVideo = useCallback((status = 'idle') => {
+    setVideo((prev) => ({ status, ticket: status === 'blocked' ? prev.ticket + 1 : prev.ticket }))
+  }, [])
   const [controlFailed, setControlFailed] = useState(false)
   const [index, setIndex] = useState(0)
   const [replay, setReplay] = useState(0)
@@ -299,12 +304,13 @@ export function Show({
       // navigation still snap to the target, including a click on an adjacent thumbnail.
       if (back && time - lastMove.current >= 350) setReplay((n) => n + 1)
       lastMove.current = time
+      reportVideo()
       indexRef.current = i
       setOrbit(null)
       setMagnification(({ percent }) => ({ percent, pan: CENTER }))
       setIndex(i)
     },
-    [deck],
+    [deck, reportVideo],
   )
 
   // Reports from the copy of the deck that is heard (this window's, or the audience window's).
@@ -318,18 +324,35 @@ export function Show({
       setSoundTick((n) => n + 1)
     }
   }, [])
+  useEffect(() => reportVideo(), [plan, reportVideo])
+  const videoBlocked = videoStatus === 'blocked' && blank === 'none'
+  const videoTicket = videoBlocked ? ticket : 0
+  const retryPlayback = () => {
+    if (!videoBlocked || index !== indexRef.current || handle !== liveHandle.current) return
+    setVideoRequest((count) => count + 1)
+  }
+  const videoError = videoStatus === 'error' && blank === 'none'
   const [soundTick, setSoundTick] = useState(0)
   useEffect(() => onAudienceReport((r) => {
     if (!planRef.current) return
+    if (r.type === 'video') {
+      if (r.src === liveHandle.current?.src && r.index === indexRef.current) reportVideo(r.status)
+      return
+    }
     if (r.type === 'prepared') {
       setIncoming((old) => old && old.handle.src === r.status ? { ...old, audienceReady: true } : old)
     } else onSoundReport(r.type, r.status)
-  }), [onSoundReport])
+  }), [onSoundReport, reportVideo])
 
   // Messages from the deck instance the presenter treats as the main one.
   const onDeckMessage = useCallback(
     (data: Record<string, unknown>) => {
-      if (!planRef.current) onSoundReport(data.type, data.status)
+      if (!planRef.current) {
+        onSoundReport(data.type, data.status)
+        if (data.type === 'video' && data.index === indexRef.current && typeof data.status === 'string') {
+          reportVideo(data.status)
+        }
+      }
       if (data.type === 'ready') {
         setDeck((current) => current ?? readDeck(data))
         setTimer((tm) => (tm.since === null && tm.banked === 0 ? { banked: 0, since: Date.now() } : tm))
@@ -344,7 +367,7 @@ export function Show({
         if (blocked.current.size === 1) setTimeout(() => notify(t('present.blocked', { count: blocked.current.size })), 1000)
       }
     },
-    [t, notify, onSoundReport],
+    [t, notify, onSoundReport, reportVideo],
   )
 
   // A bare HTML deck declares the microphone only once it runs: ask for access right away.
@@ -403,6 +426,7 @@ export function Show({
   }
   const [remoteError, setRemoteError] = useState<string | null>(null)
   const remote = useRemoteStatus()
+  const phoneControlsOutput = !presenter && remote.status.phones > 0
   useEffect(() => {
     if (remoteOpen || switcherOpen || presenter) return
     const timer = setTimeout(() => !hoverHud.current && setIdle(true), IDLE_MS)
@@ -495,7 +519,8 @@ export function Show({
       else if (jump) setJump('')
       else if (blank !== 'none') setBlank('none')
       else exit()
-    } else if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'n', 'N', 'click'].includes(key)) next()
+    } else if (videoBlocked && (key === ' ' || key === 'Enter' || key === 'click')) retryPlayback()
+    else if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'n', 'N', 'click'].includes(key)) next()
     else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'p', 'P', 'contextmenu'].includes(key)) previous()
     else if (key === 'r' || key === 'R') replayStep()
     else if (key === 'Home') goto(0)
@@ -542,13 +567,17 @@ export function Show({
   useEffect(() => onAudienceReady(setAudienceViewport), [])
 
   // Phone remote: commands arrive already checked against the step the phone saw.
-  const commands = useRef({ next, previous, goto })
-  commands.current = { next, previous, goto }
+  const commands = useRef({ next, previous, goto, retryPlayback, videoTicket })
+  commands.current = { next, previous, goto, retryPlayback, videoTicket }
   useEffect(
     () =>
       onRemoteCommand((c) => {
         // Native events otherwise run at React's default (non-input) priority.
         flushSync(() => {
+          if (c.op === 'play') {
+            if (c.from === indexRef.current && c.video === commands.current.videoTicket) commands.current.retryPlayback()
+            return
+          }
           wake()
           if (c.op === 'next') commands.current.next()
           else if (c.op === 'prev') commands.current.previous()
@@ -662,9 +691,10 @@ export function Show({
       nextTitle: deck.steps[index + 1]?.title ?? '',
       elapsedMs: elapsed(timer, Date.now()),
       paused: timer.since === null,
+      video: videoTicket,
       blank,
     })
-  }, [deck, index, total, page, pages, step, blank, timer, remote.status.running, remote.status.phones])
+  }, [deck, index, total, page, pages, step, blank, videoTicket, timer, remote.status.running, remote.status.phones])
 
   const position = path === SAMPLE_PATH && blank === 'none' ? orbit ?? { x: 0, y: 0, step: index } : undefined
   const { percent } = magnification
@@ -674,10 +704,10 @@ export function Show({
   useEffect(() => {
     if (!plan || !handle) return
     void sendAudienceState({
-      src: handle.src ?? null, title, fixed, zoom, index, replay, smooth3D, blank, audio: soundAudio, orbit: position,
+      src: handle.src ?? null, title, fixed, zoom, index, replay, smooth3D, blank, audio: soundAudio, orbit: position, videoRetry, videoRequest,
       incoming: incoming?.handle.src ? { src: incoming.handle.src, fixed: incoming.fixed } : undefined,
     })
-  }, [plan, handle, title, fixed, magnification, index, replay, smooth3D, blank, orbit, audienceViewport, incoming?.handle.src, incoming?.fixed, JSON.stringify(soundAudio)])
+  }, [plan, handle, title, fixed, magnification, videoRetry, videoRequest, index, replay, smooth3D, blank, orbit, audienceViewport, incoming?.handle.src, incoming?.fixed, JSON.stringify(soundAudio)])
 
   const startPhoneRemote = async () => {
     setRemoteError(null)
@@ -751,6 +781,7 @@ export function Show({
     if (!incoming?.ready || !incoming.deck || (plan && !incoming.audienceReady) || busy) return
     if (pendingHandle.current !== incoming.handle) return
     const previous = liveHandle.current
+    reportVideo()
     liveHandle.current = incoming.handle
     pendingHandle.current = null
     onSwitch?.(incoming.path, indexRef.current)
@@ -940,6 +971,10 @@ export function Show({
           renderMode={plan ? 'monitor' : smooth3D ? 'smooth' : undefined}
           canvas={canvas}
           zoom={zoom}
+          videoOutput={phoneControlsOutput}
+          videoRetry={videoRetry}
+          videoRequest={videoRequest}
+          videoClicks={!plan && blank === 'none'}
           audio={stageAudio}
           orbit={position}
           rounded={presenter}
@@ -950,7 +985,7 @@ export function Show({
           <SlideSurface
             position={canPan ? { ...magnification.pan, step: index } : position}
             panAspect={canPan ? fixed.width / fixed.height : undefined}
-            onDrag={canPan ? panSlide : setOrbit} next={next} previous={previous}
+            onDrag={canPan ? panSlide : setOrbit} next={videoBlocked ? retryPlayback : next} previous={previous}
           />
           {!presenter && <div className={'show-blank ' + blank} />}
           {presenter && blank !== 'none' && (
@@ -1030,7 +1065,16 @@ export function Show({
         </div>
       )}
 
-      {notice && (
+      {videoBlocked && !phoneControlsOutput && (
+        <div className="show-notice show-offer video-recovery" role="status">
+          <span>{t(plan ? 'present.projectorBlocked' : 'present.videoBlocked')}</span>
+          <button className="offer-button primary" onClick={retryPlayback} onMouseDown={keepFocus}>
+            {t('present.playVideo')}
+          </button>
+        </div>
+      )}
+      {videoError && <div className="show-notice" role="status">{t('present.videoError')}</div>}
+      {notice && !videoBlocked && !videoError && (
         <div className={'show-notice' + (offerSkill ? ' show-offer skill-offer' : '')} role="status" key={notice}>
           <span>{notice}</span>
           {offerSkill && (
@@ -1041,7 +1085,7 @@ export function Show({
         </div>
       )}
 
-      {offer && !notice && (
+      {offer && !notice && !videoBlocked && !videoError && (
         <div className="show-notice show-offer" role="status">
           <span>{t('present.screenFound', { name: offer.audience.name || t('screen.unnamed') })}</span>
           <button className="offer-button primary" onClick={acceptOffer} onMouseDown={keepFocus}>
@@ -1089,6 +1133,11 @@ export function Show({
             {total ? t('present.counter', { current: index + 1, total }) : '–'}
             {deck && pages > 1 && pages !== total && <span className="hud-sub">{t('present.page', { page, pages })}</span>}
           </span>
+          {videoBlocked && phoneControlsOutput && (
+            <button className="hud-button" onClick={retryPlayback} aria-label={t('present.playVideo')} title={t('present.playVideo')}>
+              <PlayIcon />
+            </button>
+          )}
           <button className="hud-button" onClick={next} aria-label={t('present.next')} title={t('present.next')}>
             <ChevronRightIcon />
           </button>

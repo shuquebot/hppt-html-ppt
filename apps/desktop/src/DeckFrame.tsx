@@ -19,6 +19,10 @@ export function DeckFrame({
   renderMode,
   canvas,
   zoom,
+  videoRetry,
+  videoRequest = 0,
+  videoClicks = false,
+  videoOutput = false,
   audio = SILENT_COPY,
   orbit,
   preview = false,
@@ -51,6 +55,11 @@ export function DeckFrame({
    * hears is given real output and microphone settings. Previews are always silent.
    */
   audio?: DeckAudio
+  /** Only active show frames opt in. Undefined keeps previews and editors out. */
+  videoRetry?: boolean
+  videoRequest?: number
+  videoClicks?: boolean
+  videoOutput?: boolean
   /** A silent copy for the presenter: no autoplay, no pointer input. */
   preview?: boolean
   editing?: boolean
@@ -90,9 +99,22 @@ export function DeckFrame({
   stagingRef.current = staging
   const soundRef = useRef(sound)
   soundRef.current = sound
+  const video = useRef({ videoRetry, videoOutput })
+  video.current = { videoRetry, videoOutput }
+  const [blockedAt, setBlockedAt] = useState<number | null>(null)
+  const direct = videoClicks && !preview && !staging && !editing && blockedAt === index
+  const sentRequest = useRef(videoRequest)
+  useEffect(() => {
+    if (sentRequest.current === videoRequest) return
+    sentRequest.current = videoRequest
+    if (ready && !staging && !preview && !editing) {
+      frameRef.current?.contentWindow?.postMessage({ hppt: 1, type: 'retry-video', index }, '*')
+    }
+  }, [videoRequest, ready, staging, preview, editing, index])
   const sendSound = () => {
     const { muted, volume, sinkId, sinkLabel, mic } = soundRef.current
     frameRef.current?.contentWindow?.postMessage({
+      videoLive: video.current.videoRetry !== undefined && !preview && !stagingRef.current, ...video.current,
       hppt: 1, type: 'audio', preview, staging: stagingRef.current, muted, volume, sinkId, sinkLabel, mic,
     }, '*')
   }
@@ -138,6 +160,9 @@ export function DeckFrame({
         stopMic.current = serveMicrophone(port, soundRef.current)
         return
       }
+      if (data.type === 'video' && data.index === shown.current) {
+        setBlockedAt(data.status === 'blocked' ? shown.current : null)
+      }
       if (data.type === 'audio-support') sendSound()
       if (data.type === 'ready') {
         shown.current = 0
@@ -152,7 +177,7 @@ export function DeckFrame({
   // The bridge keeps the deck silent until it hears this; it asks with 'audio-support'.
   useEffect(() => {
     sendSound()
-  }, [soundKey, staging])
+  }, [soundKey, staging, videoRetry, videoOutput])
 
   useEffect(() => {
     setLoaded(false)
@@ -166,6 +191,7 @@ export function DeckFrame({
     lastReplay.current = replay
     if (index === shown.current && !repeat) return
     const action = !repeat ? undefined : index === shown.current ? 'replay' : index === shown.current - 1 ? 'back' : undefined
+    setBlockedAt(null)
     shown.current = index
     seq.current += 1
     frameRef.current?.contentWindow?.postMessage({ hppt: 1, type: 'goto', index, action, seq: seq.current }, '*')
@@ -199,7 +225,7 @@ export function DeckFrame({
   const visible = ready > 0 || loaded
   const place = slidePlacement(canvas, scale, rounded && canvas ? RADIUS : 0, zoom)
   return (
-    <div className={staging ? 'deck-box staging' : 'deck-box'} ref={boxRef} aria-hidden={staging || undefined}>
+    <div className={staging ? 'deck-box staging' : direct ? 'deck-box video-click' : 'deck-box'} ref={boxRef} aria-hidden={staging || undefined}>
       {(src || srcdoc) && (
         <iframe
           key={`${src ?? ''}|${micKey}`}
@@ -212,7 +238,7 @@ export function DeckFrame({
           sandbox="allow-scripts"
           allow={allow}
           referrerPolicy="no-referrer"
-          inert={!editing}
+          inert={!editing && !direct}
           tabIndex={-1}
           aria-hidden={(preview && !editing) || undefined}
           onLoad={() => {

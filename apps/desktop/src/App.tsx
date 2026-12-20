@@ -357,6 +357,7 @@ export function App() {
 
       {preparing && (
         <ShowSetup
+          path={preparing}
           name={preparing === SAMPLE_PATH ? t('shelf.sampleName') : byPath.get(preparing)?.name ?? t('present.deck')}
           onCancel={() => setPreparing(null)}
           onStart={(confirmed) => {

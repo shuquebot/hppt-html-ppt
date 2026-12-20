@@ -531,6 +531,8 @@ kbd {
   transition: opacity var(--dur-slow) var(--ease-out);
 }
 .show-catcher { position: absolute; inset: 0; }
+.deck-box.video-click > .show-catcher { pointer-events: none; }
+.show .video-recovery { cursor: auto; z-index: 4; }
 .drag-surface { cursor: grab; touch-action: none; }
 .drag-surface:active { cursor: grabbing; }
 

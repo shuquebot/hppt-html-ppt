@@ -100,6 +100,14 @@ export function restorePresenter(): Promise<void> {
   return serial(() => call('presenter_restore'))
 }
 
+export async function powerHint(path: string): Promise<string | null> {
+  return call<string | null>('power_hint', { path }).catch(() => null)
+}
+
+export async function lowPower(): Promise<boolean> {
+  return inTauri && call<boolean>('low_power').catch(() => false)
+}
+
 /** Prevents display sleep while presenting. Resolves to whether the request is active. */
 export async function keepAwake(on: boolean): Promise<boolean> {
   if (!inTauri) return false
@@ -120,6 +128,8 @@ export interface AudienceState {
   index: number
   replay: number
   smooth3D: boolean
+  videoRetry: boolean
+  videoRequest: number
   blank: 'none' | 'black' | 'white'
   /** Sound settings for the deck: this is the copy the audience hears. */
   audio: DeckAudio
@@ -128,7 +138,9 @@ export interface AudienceState {
 
 /** Readiness of the incoming deck, or sound information from the live deck. */
 export interface AudienceReport {
-  type: 'prepared' | 'audio-route' | 'sound' | 'mic' | 'mic-request'
+  src?: string
+  index?: number
+  type: 'video' | 'prepared' | 'audio-route' | 'sound' | 'mic' | 'mic-request'
   status?: string
 }
 

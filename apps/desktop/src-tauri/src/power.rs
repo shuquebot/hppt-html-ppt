@@ -141,9 +141,73 @@ pub fn keep_awake(on: bool, state: tauri::State<'_, KeepAwake>) -> bool {
     state.set(on)
 }
 
+/// Query only. HPPT never changes the computer's power settings.
+#[tauri::command]
+pub fn low_power() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        extern "C" {
+            fn hppt_low_power() -> bool;
+        }
+        // SAFETY: no parameters, reads NSProcessInfo on supported macOS versions.
+        unsafe { hppt_low_power() }
+    }
+    #[cfg(not(target_os = "macos"))]
+    false
+}
+
+/// A bounded hint, never part of opening a deck. Do not unpack media or
+/// prompt for a password. Playback recovery is independent of this heuristic.
+#[tauri::command(async)]
+pub fn power_hint(path: String) -> Option<&'static str> {
+    use std::io::Read;
+    if path == "hppt:sample/welcome" {
+        return Some("graphics");
+    }
+    let path = std::path::Path::new(&path);
+    let kind = crate::deck_kind(path)?;
+    let file = std::fs::File::open(path).ok()?;
+    if !file.metadata().ok()?.is_file() {
+        return None;
+    }
+    let mut data = Vec::new();
+    let limit = 2 * 1024 * 1024;
+    match kind {
+        crate::DeckKind::Html => {
+            file.take(limit).read_to_end(&mut data).ok()?;
+        }
+        _ => {
+            let mut zip = zip::ZipArchive::new(file).ok()?;
+            let entry = zip.by_name("index.html").ok()?;
+            entry.take(limit).read_to_end(&mut data).ok()?;
+        }
+    };
+    data.make_ascii_lowercase();
+    let html = String::from_utf8_lossy(&data);
+    if html.contains("<video") || html.contains("video/mp4") || html.contains("video/webm") {
+        Some("video")
+    } else if html.contains("webgl") || html.contains("<canvas") {
+        Some("graphics")
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hints_for_media_and_graphics_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("deck.html");
+        for (html, hint) in
+            [("<VIDEO playsinline>", Some("video")), ("<canvas>", Some("graphics")), ("<h1>A</h1>", None)]
+        {
+            std::fs::write(&path, html).unwrap();
+            assert_eq!(power_hint(path.to_string_lossy().into_owned()), hint);
+        }
+    }
 
     #[test]
     fn turns_on_and_off_idempotently() {

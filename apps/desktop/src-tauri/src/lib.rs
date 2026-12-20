@@ -273,6 +273,7 @@ pub fn run() {
         .setup(|app| {
             #[cfg(target_os = "macos")]
             if let Some(window) = app.get_webview_window("main") {
+                macos::install_video(&window);
                 macos::place_traffic_lights(&window.as_ref().window());
             }
             let _ = app;
@@ -320,6 +321,8 @@ pub fn run() {
             remote::remote_status,
             remote::remote_publish,
             power::keep_awake,
+            power::low_power,
+            power::power_hint,
             audio::open_sound_settings,
             audio::audio_defaults,
             screens::screens,
