@@ -45,7 +45,7 @@ tauri-plugin-single-instance = "2"
 # Shelf thumbnails are captured with WebView2's CapturePreview. Both crates already come with Tauri.
 [target.'cfg(target_os = "windows")'.dependencies]
 webview2-com = "0.39"
-windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell"] }
+windows = { version = "0.101", features = ["Win32_System_Com", "Win32_UI_Shell"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSView", "NSWindow", "NSControl", "NSButton", "NSImage", "NSImageRep", "NSBitmapImageRep"] }
