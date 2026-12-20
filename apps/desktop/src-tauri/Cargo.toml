@@ -28,7 +28,7 @@ argon2 = { version = "0.5", default-features = false, features = ["alloc", "zero
 getrandom = "0.3"
 zeroize = "1"
 lol_html = "2.7"
-base64 = "0.22"
+base64 = "0.23"
 percent-encoding = "2.3"
 tempfile = "3"
 regex = "1"
